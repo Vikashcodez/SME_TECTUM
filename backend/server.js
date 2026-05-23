@@ -5,6 +5,7 @@ import pool, { testConnection, createTables } from './src/config/database.js';
 import authRouter from './src/routes/auth.Routes.js';
 import companyRouter from './src/routes/company.Routes.js';
 import financeRouter from './src/routes/finance/finance.Routes.js';
+import supplierMasterRouter from './src/routes/supplier/supplierMaster.Routes.js';
 
 
 dotenv.config();
@@ -21,6 +22,7 @@ app.use(express.urlencoded({ extended: true }));
 app.use('/api/auth', authRouter);
 app.use('/api/companies', companyRouter);
 app.use('/api/financials', financeRouter);
+app.use('/api/supplier-master', supplierMasterRouter);
 
 // Health check route
 app.get('/health', (req, res) => {

@@ -429,7 +429,7 @@ CREATE TABLE IF NOT EXISTS gst_documents_issued (
 await pool.query(`
 CREATE TABLE IF NOT EXISTS suppliers_master (
     supplier_id SERIAL PRIMARY KEY,
-    company_id INTEGER NOT NULL REFERENCES companies(company_id) ON DELETE CASCADE,
+    company_id INTEGER NOT NULL REFERENCES company(company_id) ON DELETE CASCADE,
     supplier_name VARCHAR(255) NOT NULL,
     gstin VARCHAR(15),
     contact_person VARCHAR(255),
@@ -447,7 +447,7 @@ CREATE TABLE IF NOT EXISTS suppliers_master (
 await pool.query(`
 CREATE TABLE IF NOT EXISTS monthly_supplier_entries (
     supplier_entry_id SERIAL PRIMARY KEY,
-    company_id INTEGER NOT NULL REFERENCES companies(company_id) ON DELETE CASCADE,
+    company_id INTEGER NOT NULL REFERENCES company(company_id) ON DELETE CASCADE,
     entry_month INTEGER NOT NULL,
     entry_year INTEGER NOT NULL,
     total_purchase NUMERIC(18,2) DEFAULT 0,
