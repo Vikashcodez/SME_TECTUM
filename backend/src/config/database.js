@@ -424,6 +424,80 @@ CREATE TABLE IF NOT EXISTS gst_documents_issued (
 );
 `);
 
+//Supplier Modules (4 tables - master, monthly entry, transactions, creditor ageing)
+//supplier mastet table
+await pool.query(`
+CREATE TABLE IF NOT EXISTS suppliers_master (
+    supplier_id SERIAL PRIMARY KEY,
+    company_id INTEGER NOT NULL REFERENCES companies(company_id) ON DELETE CASCADE,
+    supplier_name VARCHAR(255) NOT NULL,
+    gstin VARCHAR(15),
+    contact_person VARCHAR(255),
+    phone VARCHAR(20),
+    email VARCHAR(150),
+    address TEXT,
+    city VARCHAR(100),
+    state VARCHAR(100),
+    country VARCHAR(100),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+`);
+//monthly supplier entry table
+await pool.query(`
+CREATE TABLE IF NOT EXISTS monthly_supplier_entries (
+    supplier_entry_id SERIAL PRIMARY KEY,
+    company_id INTEGER NOT NULL REFERENCES companies(company_id) ON DELETE CASCADE,
+    entry_month INTEGER NOT NULL,
+    entry_year INTEGER NOT NULL,
+    total_purchase NUMERIC(18,2) DEFAULT 0,
+    supplier_ontime_delivery_percent NUMERIC(5,2) DEFAULT 0,
+    alternate_suppliers_available BOOLEAN DEFAULT FALSE,
+    payment_discipline VARCHAR(50),
+    price_volatility VARCHAR(50),
+    geographic_concentration VARCHAR(50),
+    import_dependency_percent NUMERIC(5,2) DEFAULT 0,
+    lead_time_variability_days INTEGER DEFAULT 0,
+    emergency_backup_plan BOOLEAN DEFAULT FALSE,
+    supplier_financial_stability VARCHAR(50),
+    status VARCHAR(20) DEFAULT 'Draft',
+    created_by INTEGER REFERENCES users(user_id) ON DELETE SET NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+`);
+//supplier transactions table
+await pool.query(`
+CREATE TABLE IF NOT EXISTS supplier_transactions (
+    transaction_id SERIAL PRIMARY KEY,
+    supplier_entry_id INTEGER NOT NULL REFERENCES monthly_supplier_entries(supplier_entry_id) ON DELETE CASCADE,
+    supplier_id INTEGER NOT NULL REFERENCES suppliers_master(supplier_id) ON DELETE CASCADE,
+    purchase_value NUMERIC(18,2) DEFAULT 0,
+    invoice_date DATE,
+    paid_amount NUMERIC(18,2) DEFAULT 0,
+    payment_date DATE,
+    outstanding_amount NUMERIC(18,2) DEFAULT 0,
+    delivery_delay BOOLEAN DEFAULT FALSE,
+    price_change BOOLEAN DEFAULT FALSE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+`);
+//supplier creditor ageing table
+await pool.query(`
+CREATE TABLE IF NOT EXISTS supplier_creditor_ageing (
+    ageing_id SERIAL PRIMARY KEY,
+    supplier_entry_id INTEGER NOT NULL REFERENCES monthly_supplier_entries(supplier_entry_id) ON DELETE CASCADE,
+    less_than_6m NUMERIC(18,2) DEFAULT 0,
+    months_6_to_1_year NUMERIC(18,2) DEFAULT 0,
+    years_1_to_2 NUMERIC(18,2) DEFAULT 0,
+    years_2_to_3 NUMERIC(18,2) DEFAULT 0,
+    above_3_years NUMERIC(18,2) DEFAULT 0,
+    total_creditors_payable NUMERIC(18,2) DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+`);
+
 
         await pool.query(`
             ALTER TABLE company
