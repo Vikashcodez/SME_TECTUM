@@ -9,9 +9,6 @@ import Register from './Pages/Register';
 import AdminDashboard from './Pages/AdminDashboard';
 import UserDashboard from './Pages/UserDashboard';
 import BusinessProfile from './Pages/BusinessProfile';
-import FinacleReport from './Pages/FinacleReport';
-import FinancialFormPage from './Pages/FinancialFormPage';
-import FinancialDetailsPage from './Pages/FinancialDetailsPage';
 import FinanceDasboard from './Pages/Finance/Dashboard';
 import EntryModal from './Pages/Finance/EntryModal';
 
@@ -71,24 +68,6 @@ const App = () => {
             }
           />
 
-          <Route
-            path="/financial/:id/edit"
-            element={
-              <ProtectedRoute>
-                <FinancialFormPage />
-              </ProtectedRoute>
-            }
-          />
-
-          <Route
-            path="/financial/:id"
-            element={
-              <ProtectedRoute>
-                <FinancialDetailsPage />
-              </ProtectedRoute>
-            }
-          />
-
           {dataEntryPages.map(({ path, element }) => (
             <Route
               key={path}
@@ -100,15 +79,6 @@ const App = () => {
               }
             />
           ))}
-
-          {/* <Route
-            path="/final-report/company-report"
-            element={
-              <ProtectedRoute>
-                <CompanyReport />
-              </ProtectedRoute>
-            }
-          /> */}
 
           {/* Default redirect to login */}
           <Route path="/" element={<Navigate to="/login" replace />} />
