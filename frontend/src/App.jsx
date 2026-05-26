@@ -11,6 +11,11 @@ import UserDashboard from './Pages/UserDashboard';
 import BusinessProfile from './Pages/BusinessProfile';
 import FinanceDasboard from './Pages/Finance/Dashboard';
 import EntryModal from './Pages/Finance/EntryModal';
+import SupplierDashboard from './Pages/Supplier/Dashboard'
+import { HubPage } from './Pages/Supplier/HubPage';
+import { MasterPage } from './Pages/Supplier/SupplierMasterForm';
+import { EntryPage } from './Pages/Supplier/MonthlyEntryForm';
+
 
 const FinanceEntryPage = () => {
   const navigate = useNavigate();
@@ -67,6 +72,43 @@ const App = () => {
               </ProtectedRoute>
             }
           />
+
+          <Route
+            path="/supplier-dashboard"
+            element={
+              <ProtectedRoute>
+                <SupplierDashboard />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/hub"
+            element={
+              <ProtectedRoute>
+                <HubPage />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/supplier-master"
+            element={
+              <ProtectedRoute>
+                <MasterPage />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/supplier-entry"
+            element={
+              <ProtectedRoute>
+                <EntryPage />
+              </ProtectedRoute>
+            }
+          />  
+
 
           {dataEntryPages.map(({ path, element }) => (
             <Route

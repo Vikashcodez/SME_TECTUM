@@ -2,6 +2,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { IoMdDocument } from "react-icons/io";
 import { MdDashboard, MdClose, MdChevronRight, MdOutlineSpaceDashboard } from "react-icons/md";
 import { TbReportAnalytics } from "react-icons/tb";
+import { FaShop } from "react-icons/fa6";
 import { useEffect, useState } from 'react';
 
 const Sidebar = ({ isOpen, onClose }) => {
@@ -11,7 +12,8 @@ const Sidebar = ({ isOpen, onClose }) => {
   const menuItems = [
     { name: 'Dashboard', icon: <MdOutlineSpaceDashboard />, path: '/user-dashboard' },
     { name: 'Business Profile', icon: <IoMdDocument />, path: '/data-entry/business-profile' },
-    { name: 'Finance', icon: <TbReportAnalytics />, path: '/FinacleReport' }
+    { name: 'Finance', icon: <TbReportAnalytics />, path: '/FinacleReport' },
+    {name: 'Supplier', icon : <FaShop />, path: '/supplier-dashboard'},
   ];
 
   const toggleMenu = (menuName) => {
