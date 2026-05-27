@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import Layout from '../../components/layout/Layout';
 import { MASTER_SUPPLIERS_INIT } from "./data";
 
 // --- Professional SVG Icons ---
@@ -169,7 +170,8 @@ export function EntryPage() {
   };
 
   return (
-    <div className="bg-gray-50/50 min-h-screen p-6 md:p-8 max-w-screen-xl mx-auto">
+    <Layout title="Monthly Supplier Entry">
+      <div className="bg-gray-50/50 max-w-screen-xl mx-auto">
       
       {/* Header Section */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-gray-200 mb-8">
@@ -345,7 +347,8 @@ export function EntryPage() {
           <IconCheck /> Submit
         </button>
       </div>
-    </div>
+      </div>
+    </Layout>
   );
 }
 

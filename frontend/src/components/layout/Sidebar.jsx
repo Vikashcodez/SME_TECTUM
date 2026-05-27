@@ -13,7 +13,7 @@ const Sidebar = ({ isOpen, onClose }) => {
     { name: 'Dashboard', icon: <MdOutlineSpaceDashboard />, path: '/user-dashboard' },
     { name: 'Business Profile', icon: <IoMdDocument />, path: '/data-entry/business-profile' },
     { name: 'Finance', icon: <TbReportAnalytics />, path: '/FinacleReport' },
-    {name: 'Supplier', icon : <FaShop />, path: '/supplier-dashboard'},
+    { name: 'Supplier', icon: <FaShop />, path: '/supplier-dashboard' },
   ];
 
   const toggleMenu = (menuName) => {

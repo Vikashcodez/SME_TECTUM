@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import Layout from '../../components/layout/Layout';
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
   RadarChart, PolarGrid, PolarAngleAxis, Radar
@@ -146,7 +147,8 @@ export function DashboardPage() {
   const scoreColor2 = s.score >= 7 ? "#10b981" : s.score >= 5 ? "#f59e0b" : "#ef4444";
 
   return (
-    <div className="bg-gray-50/50 min-h-screen p-6 md:p-8 max-w-screen-xl mx-auto">
+    <Layout title="Supplier Dashboard">
+      <div className="bg-gray-50/50 max-w-screen-xl mx-auto">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-gray-200 mb-8">
         <div className="flex items-center gap-4">
@@ -329,7 +331,8 @@ export function DashboardPage() {
           </table>
         </div>
       </div>
-    </div>
+      </div>
+    </Layout>
   );
 }
 
