@@ -238,7 +238,7 @@ export const getAllMonthlyEntries = async (req, res) => {
         let query = `
             SELECT mse.*, 
                    c.company_name as company_name,
-                   u.username as created_by_name
+                   u.employee_name as created_by_name
             FROM monthly_supplier_entries mse
             LEFT JOIN company c ON mse.company_id = c.company_id
             LEFT JOIN users u ON mse.created_by = u.user_id
@@ -319,7 +319,7 @@ export const getMonthlyEntryById = async (req, res) => {
         const query = `
             SELECT mse.*, 
                    c.company_name as company_name,
-                   u.username as created_by_name
+                   u.employee_name as created_by_name
             FROM monthly_supplier_entries mse
             LEFT JOIN company c ON mse.company_id = c.company_id
             LEFT JOIN users u ON mse.created_by = u.user_id
@@ -617,6 +617,98 @@ export const updateEntryStatus = async (req, res) => {
         });
     } catch (error) {
         console.error('Error updating entry status:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Internal server error',
+            error: error.message
+        });
+    }
+};
+
+// get monthly entries by company_id 
+export const getMonthlyEntriesByCompanyId = async (req, res) => {
+    try {
+        const { companyId } = req.params;
+        const { year } = req.query;
+
+        let query = `
+            SELECT mse.*, 
+                   c.company_name as company_name,
+                   u.employee_name as created_by_name
+            FROM monthly_supplier_entries mse
+            LEFT JOIN company c ON mse.company_id = c.company_id
+            LEFT JOIN users u ON mse.created_by = u.user_id
+            WHERE mse.company_id = $1
+        `;
+        const values = [companyId];
+
+        if (year) {
+            query += ` AND mse.entry_year = $2`;
+            values.push(year);
+        }
+
+        query += ` ORDER BY mse.entry_year DESC, mse.entry_month DESC`;
+
+        const result = await pool.query(query, values);
+
+        const entryIds = result.rows.map((row) => row.supplier_entry_id);
+
+        if (entryIds.length === 0) {
+            return res.status(200).json({
+                success: true,
+                count: 0,
+                data: []
+            });
+        }
+
+        const [transactionsResult, ageingResult] = await Promise.all([
+            pool.query(
+                `
+                    SELECT st.*, sm.supplier_name
+                    FROM supplier_transactions st
+                    LEFT JOIN suppliers_master sm ON st.supplier_id = sm.supplier_id
+                    WHERE st.supplier_entry_id = ANY($1::int[])
+                    ORDER BY st.created_at ASC
+                `,
+                [entryIds]
+            ),
+            pool.query(
+                `
+                    SELECT *
+                    FROM supplier_creditor_ageing
+                    WHERE supplier_entry_id = ANY($1::int[])
+                `,
+                [entryIds]
+            )
+        ]);
+
+        const transactionsByEntryId = transactionsResult.rows.reduce((accumulator, transaction) => {
+            if (!accumulator[transaction.supplier_entry_id]) {
+                accumulator[transaction.supplier_entry_id] = [];
+            }
+            accumulator[transaction.supplier_entry_id].push(transaction);
+            return accumulator;
+        }, {});
+
+        const ageingByEntryId = ageingResult.rows.reduce((accumulator, ageingRow) => {
+            accumulator[ageingRow.supplier_entry_id] = ageingRow;
+            return accumulator;
+        }, {});
+
+        const data = result.rows.map((entry) => ({
+            ...entry,
+            transactions: transactionsByEntryId[entry.supplier_entry_id] || [],
+            creditor_ageing: ageingByEntryId[entry.supplier_entry_id] || null
+        }));
+
+        res.status(200).json({
+            success: true,
+            count: data.length,
+            data
+        });
+    }
+    catch (error) {
+        console.error('Error fetching monthly entries by company ID:', error);
         res.status(500).json({
             success: false,
             message: 'Internal server error',

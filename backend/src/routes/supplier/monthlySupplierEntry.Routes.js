@@ -7,7 +7,8 @@ import {
     updateMonthlyEntry,
     deleteMonthlyEntry,
     getCompanySummary,
-    updateEntryStatus
+    updateEntryStatus,
+    getMonthlyEntriesByCompanyId
 } from '../../controllers/supplier/monthlySupplierEntry.Controller.js';
 
 const monthlySupplierEntryRouter = express.Router();
@@ -22,7 +23,7 @@ monthlySupplierEntryRouter.delete('/:id', deleteMonthlyEntry);
 // Company specific routes
 monthlySupplierEntryRouter.get('/company/:companyId/year/:year', getEntriesByCompanyAndYear);
 monthlySupplierEntryRouter.get('/company/:companyId/year/:year/summary', getCompanySummary);
-
+monthlySupplierEntryRouter.get('/company/:companyId', getMonthlyEntriesByCompanyId);
 // Status update route
 monthlySupplierEntryRouter.patch('/:id/status', updateEntryStatus);
 
