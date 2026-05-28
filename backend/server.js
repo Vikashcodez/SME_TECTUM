@@ -6,6 +6,7 @@ import authRouter from './src/routes/auth.Routes.js';
 import companyRouter from './src/routes/company.Routes.js';
 import financeRouter from './src/routes/finance/finance.Routes.js';
 import supplierMasterRouter from './src/routes/supplier/supplierMaster.Routes.js';
+import monthlySupplierEntryRouter from './src/routes/supplier/monthlySupplierEntry.Routes.js';
 
 
 dotenv.config();
@@ -23,6 +24,7 @@ app.use('/api/auth', authRouter);
 app.use('/api/companies', companyRouter);
 app.use('/api/financials', financeRouter);
 app.use('/api/supplier-master', supplierMasterRouter);
+app.use('/api/monthly-supplier-entry', monthlySupplierEntryRouter);
 
 // Health check route
 app.get('/health', (req, res) => {
