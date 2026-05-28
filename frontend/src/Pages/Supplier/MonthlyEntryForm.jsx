@@ -1,7 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import axios from "axios";
 import Layout from '../../components/layout/Layout';
-import { MASTER_SUPPLIERS_INIT } from "./data";
+import { useAuth } from '../../context/AuthContext';
+
+const BaseUrl = 'http://localhost:5000/api';
 
 // --- Professional SVG Icons ---
 const IconArrowLeft = () => (
@@ -54,7 +57,7 @@ function ToggleSwitch({ label, checked, onChange }) {
 }
 
 // --- Transaction Block Component ---
-function TransactionBlock({ idx, onRemove, data, setData }) {
+function TransactionBlock({ idx, onRemove, data, setData, suppliers }) {
   const handleChange = (field, value) => setData({ ...data, [field]: value });
 
   return (
@@ -78,7 +81,7 @@ function TransactionBlock({ idx, onRemove, data, setData }) {
           <label className={labelClass}>Supplier Name</label>
           <select className={inputClass} value={data.supplierId} onChange={(e) => handleChange('supplierId', e.target.value)}>
             <option value="">Select supplier from master</option>
-            {MASTER_SUPPLIERS_INIT.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+            {suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
         </div>
         <div>
@@ -114,7 +117,13 @@ function TransactionBlock({ idx, onRemove, data, setData }) {
 // --- Main Entry Page Component ---
 export function EntryPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const companyId = user?.company_id ?? user?.companyId ?? null;
+  const createdBy = user?.user_id ?? user?.id ?? null;
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [suppliers, setSuppliers] = useState([]);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
   // State for monthly_supplier_entries
   const [entryMeta, setEntryMeta] = useState({
@@ -136,6 +145,35 @@ export function EntryPage() {
     lessThan6m: "", m6to1y: "", y1to2: "", y2to3: "", above3y: ""
   });
 
+  useEffect(() => {
+    const loadSuppliers = async () => {
+      if (!companyId) {
+        setSuppliers([]);
+        setError("Company not found for the current user.");
+        return;
+      }
+
+      try {
+        const res = await axios.get(`${BaseUrl}/supplier-master/company/${companyId}`);
+        if (res?.data?.success) {
+          setSuppliers((res.data.data || []).map((supplier) => ({
+            id: supplier.supplier_id || supplier.id,
+            name: supplier.supplier_name,
+          })));
+        } else {
+          setSuppliers([]);
+          setError(res?.data?.message || 'Failed to load suppliers');
+        }
+      } catch (loadError) {
+        console.error('Error loading suppliers:', loadError);
+        setSuppliers([]);
+        setError(loadError?.response?.data?.message || 'Failed to load suppliers');
+      }
+    };
+
+    loadSuppliers();
+  }, [companyId]);
+
   const totalPayable = [ageing.lessThan6m, ageing.m6to1y, ageing.y1to2, ageing.y2to3, ageing.above3y]
     .reduce((sum, val) => sum + (parseFloat(val) || 0), 0);
 
@@ -151,23 +189,83 @@ export function EntryPage() {
   const removeTransaction = (id) => setTxns(txns.filter(t => t.id !== id));
   const updateTransaction = (id, data) => setTxns(txns.map(t => t.id === id ? data : t));
 
-  const handleSubmit = () => {
-    handleMetaChange('status', 'Submitted');
-    setSaveSuccess(true);
-    setTimeout(() => {
-      setSaveSuccess(false);
-      navigate("/hub");
-    }, 1500);
+  const buildPayload = (status) => {
+    const monthIndex = [
+      "January", "February", "March", "April", "May", "June",
+      "July", "August", "September", "October", "November", "December"
+    ].indexOf(entryMeta.month) + 1;
+
+    return {
+      company_id: companyId,
+      entry_month: monthIndex,
+      entry_year: Number(entryMeta.year),
+      total_purchase: Number(entryMeta.totalPurchase) || 0,
+      supplier_ontime_delivery_percent: Number(entryMeta.onTimeDelivery) || 0,
+      alternate_suppliers_available: entryMeta.alternateSuppliers,
+      payment_discipline: entryMeta.paymentDiscipline,
+      price_volatility: entryMeta.priceVolatility,
+      geographic_concentration: entryMeta.geographicConcentration,
+      import_dependency_percent: Number(entryMeta.importDependency) || 0,
+      lead_time_variability_days: Number(entryMeta.leadTimeVariability) || 0,
+      emergency_backup_plan: entryMeta.emergencyBackup,
+      supplier_financial_stability: entryMeta.financialStability,
+      status,
+      created_by: createdBy,
+      transactions: txns
+        .filter((txn) => txn.supplierId)
+        .map((txn) => ({
+          supplier_id: Number(txn.supplierId),
+          purchase_value: Number(txn.purchaseValue) || 0,
+          invoice_date: txn.invoiceDate || null,
+          paid_amount: Number(txn.paidAmount) || 0,
+          payment_date: txn.paymentDate || null,
+          outstanding_amount: Number(txn.outstandingAmount) || 0,
+          delivery_delay: txn.deliveryDelay,
+          price_change: txn.priceChange,
+        })),
+      creditor_ageing: {
+        less_than_6m: Number(ageing.lessThan6m) || 0,
+        months_6_to_1_year: Number(ageing.m6to1y) || 0,
+        years_1_to_2: Number(ageing.y1to2) || 0,
+        years_2_to_3: Number(ageing.y2to3) || 0,
+        above_3_years: Number(ageing.above3y) || 0,
+        total_creditors_payable: totalPayable,
+      },
+    };
   };
 
-  const handleDraft = () => {
-    handleMetaChange('status', 'Draft');
-    setSaveSuccess(true);
-    setTimeout(() => {
-      setSaveSuccess(false);
-      navigate("/hub");
-    }, 1500);
+  const saveEntry = async (status) => {
+    if (!companyId) {
+      setError('Company not found for the current user.');
+      return;
+    }
+
+    try {
+      setSaving(true);
+      setError('');
+      const payload = buildPayload(status);
+      const res = await axios.post(`${BaseUrl}/monthly-supplier-entry`, payload);
+
+      if (res?.data?.success) {
+        setSaveSuccess(true);
+        setTimeout(() => {
+          setSaveSuccess(false);
+          navigate('/hub');
+        }, 1500);
+      } else {
+        setError(res?.data?.message || 'Failed to save monthly entry');
+      }
+    } catch (saveError) {
+      console.error('Error saving monthly entry:', saveError);
+      setError(saveError?.response?.data?.message || 'Failed to save monthly entry');
+    } finally {
+      setSaving(false);
+    }
   };
+
+  const handleSubmit = () => saveEntry('Submitted');
+
+  const handleDraft = () => saveEntry('Draft');
 
   return (
     <Layout title="Monthly Supplier Entry">
@@ -207,6 +305,12 @@ export function EntryPage() {
         </div>
       </div>
 
+      {error && (
+        <div className="bg-red-50 border border-red-100 text-red-700 rounded-2xl px-4 py-3 mb-6 text-sm font-medium">
+          {error}
+        </div>
+      )}
+
       {/* 1. Supplier Details Card */}
       <div className="bg-gray-50/50 rounded-2xl border border-gray-200 p-6 md:p-8 mb-6">
         <div className="flex items-center gap-3 mb-6">
@@ -215,7 +319,7 @@ export function EntryPage() {
         </div>
         
         {txns.map((txn) => (
-          <TransactionBlock key={txn.id} idx={txns.indexOf(txn)} onRemove={() => removeTransaction(txn.id)} data={txn} setData={(data) => updateTransaction(txn.id, data)} />
+          <TransactionBlock key={txn.id} idx={txns.indexOf(txn)} onRemove={() => removeTransaction(txn.id)} data={txn} setData={(data) => updateTransaction(txn.id, data)} suppliers={suppliers} />
         ))}
 
         <button onClick={addTransaction} className="w-full py-3.5 border-2 border-dashed border-gray-300 hover:border-emerald-400 rounded-xl bg-white hover:bg-emerald-50/50 text-gray-600 hover:text-emerald-700 font-semibold transition-colors flex items-center justify-center text-sm">
@@ -340,11 +444,11 @@ export function EntryPage() {
             <IconCheck /> Entry saved successfully! Redirecting...
           </div>
         )}
-        <button onClick={handleDraft} className="w-full md:w-auto text-gray-700 bg-white border border-gray-300 hover:bg-gray-50 px-7 py-2.5 rounded-xl text-sm font-semibold transition-colors shadow-sm">
+        <button onClick={handleDraft} disabled={saving} className="w-full md:w-auto text-gray-700 bg-white border border-gray-300 hover:bg-gray-50 disabled:opacity-60 disabled:cursor-not-allowed px-7 py-2.5 rounded-xl text-sm font-semibold transition-colors shadow-sm">
           Save as Draft
         </button>
-        <button onClick={handleSubmit} className="w-full md:w-auto bg-emerald-600 text-white hover:bg-emerald-700 px-8 py-2.5 rounded-xl text-sm font-semibold transition-colors shadow-sm flex items-center justify-center">
-          <IconCheck /> Submit
+        <button onClick={handleSubmit} disabled={saving} className="w-full md:w-auto bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-60 disabled:cursor-not-allowed px-8 py-2.5 rounded-xl text-sm font-semibold transition-colors shadow-sm flex items-center justify-center">
+          <IconCheck /> {saving ? 'Saving...' : 'Submit'}
         </button>
       </div>
       </div>

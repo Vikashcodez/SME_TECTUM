@@ -1,4 +1,4 @@
-import pool from '../config/database.js'; // Adjust the path to your database connection
+import pool from '../../config/database.js'; // Adjust the path to your database connection
 
 // Helper function to update timestamp
 const updateTimestamp = async (entryId) => {
