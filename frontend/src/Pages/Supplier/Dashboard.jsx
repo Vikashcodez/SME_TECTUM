@@ -1,11 +1,15 @@
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import Layout from '../../components/layout/Layout';
+import { useAuth } from '../../context/AuthContext';
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
   RadarChart, PolarGrid, PolarAngleAxis, Radar
 } from "recharts";
-import { SUPPLIERS, scoreColor, riskBg, statusPill, CATEGORY_ICONS, healthBarColor, riskDot } from "./data";
+import { scoreColor, riskBg, statusPill, CATEGORY_ICONS, healthBarColor, riskDot } from "./data";
+
+const BaseUrl = 'http://localhost:5000/api';
 
 // --- Professional SVG Icons (Replacing Emojis) ---
 const IconReport = () => <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>;
@@ -137,14 +141,206 @@ function CustomTooltip({ active, payload, label }) {
   );
 }
 
+const monthLabelMap = {
+  1: 'Jan', 2: 'Feb', 3: 'Mar', 4: 'Apr', 5: 'May', 6: 'Jun',
+  7: 'Jul', 8: 'Aug', 9: 'Sep', 10: 'Oct', 11: 'Nov', 12: 'Dec'
+};
+
+const safeNumber = (value) => Number.parseFloat(value ?? 0) || 0;
+
+const clampScore = (value) => Math.max(0, Math.min(10, value));
+
+const average = (...values) => {
+  const filtered = values.filter((value) => Number.isFinite(value));
+  if (filtered.length === 0) return 0;
+  return filtered.reduce((sum, value) => sum + value, 0) / filtered.length;
+};
+
+const riskLevelFromScore = (score) => {
+  if (score >= 7) return 'Low';
+  if (score >= 5) return 'Moderate';
+  return 'High';
+};
+
+const statusFromRaw = (status) => {
+  if (!status) return 'Moderate';
+  if (status === 'Approved') return 'Excellent';
+  if (status === 'Submitted') return 'Good';
+  if (status === 'Rejected') return 'Poor';
+  return 'Moderate';
+};
+
+const buildEntryModel = (entry) => {
+  const transactions = entry.transactions || [];
+  const onTime = safeNumber(entry.supplier_ontime_delivery_percent);
+  const backup = entry.emergency_backup_plan ? 1 : 0;
+  const alternate = entry.alternate_suppliers_available ? 1 : 0;
+  const importDependency = safeNumber(entry.import_dependency_percent);
+  const leadTime = safeNumber(entry.lead_time_variability_days);
+  const totalPurchase = safeNumber(entry.total_purchase);
+  const creditorAgeing = entry.creditor_ageing || {};
+  const ageingTotal = safeNumber(creditorAgeing.total_creditors_payable);
+  const paidAmounts = transactions.map((transaction) => safeNumber(transaction.paid_amount));
+  const outstandingAmounts = transactions.map((transaction) => safeNumber(transaction.outstanding_amount));
+  const paymentRatio = paidAmounts.length > 0
+    ? average(...paidAmounts.map((paid, index) => {
+        const purchase = safeNumber(transactions[index]?.purchase_value);
+        return purchase > 0 ? (paid / purchase) * 10 : 0;
+      }))
+    : 0;
+
+  const deliveryScore = clampScore(onTime / 10);
+  const exposureScore = clampScore(10 - (importDependency / 10));
+  const leadTimeScore = clampScore(10 - (leadTime * 1.25));
+  const resilienceScore = clampScore(
+    (alternate ? 5 : 0) +
+    (backup ? 3 : 0) +
+    (transactions.length > 1 ? 2 : 1)
+  );
+  const stabilityScore = clampScore(
+    entry.supplier_financial_stability === 'Strong' ? 9.5 :
+    entry.supplier_financial_stability === 'Good' ? 8.3 :
+    entry.supplier_financial_stability === 'Moderate' ? 6.4 :
+    entry.supplier_financial_stability === 'Weak' ? 4.2 : 5.0
+  );
+  const paymentScore = clampScore(
+    entry.payment_discipline === 'On-time' ? 9.0 :
+    entry.payment_discipline === 'Advance' ? 8.2 :
+    entry.payment_discipline === 'Good' ? 7.8 :
+    entry.payment_discipline === 'Delayed' ? 4.3 : 5.6
+  );
+  const ageingScore = clampScore(
+    ageingTotal > 0 && totalPurchase > 0
+      ? 10 - Math.min((ageingTotal / totalPurchase) * 12, 10)
+      : 6.5
+  );
+
+  const score = clampScore(average(
+    deliveryScore * 0.25,
+    exposureScore * 0.2,
+    leadTimeScore * 0.15,
+    resilienceScore * 0.15,
+    stabilityScore * 0.15,
+    paymentScore * 0.1,
+    ageingScore * 0.1
+  ) * 1.1);
+
+  const health = clampScore(average(
+    score,
+    deliveryScore,
+    exposureScore,
+    leadTimeScore,
+    resilienceScore,
+    stabilityScore,
+    paymentScore
+  ));
+
+  return {
+    id: entry.supplier_entry_id,
+    name: `${monthLabelMap[entry.entry_month] || entry.entry_month} ${entry.entry_year}`,
+    score,
+    dep: importDependency,
+    health,
+    scoreDelta: 0,
+    categories: {
+      Sourcing: exposureScore,
+      Safety: deliveryScore,
+      Operational: leadTimeScore,
+      Service: clampScore(average(deliveryScore, resilienceScore)),
+      Financial: clampScore(average(paymentScore, ageingScore)),
+      Stability: stabilityScore,
+    },
+    healthBars: [
+      { label: 'On-Time Delivery', value: deliveryScore, color: onTime >= 80 ? 'green' : onTime >= 60 ? 'amber' : 'red' },
+      { label: 'Import Exposure', value: exposureScore, color: importDependency <= 30 ? 'green' : importDependency <= 60 ? 'amber' : 'red' },
+      { label: 'Lead Time', value: leadTimeScore, color: leadTime <= 4 ? 'green' : leadTime <= 8 ? 'amber' : 'red' },
+      { label: 'Backup Readiness', value: resilienceScore, color: backup || alternate ? 'green' : 'red' },
+    ],
+    risks: [
+      { name: 'Import Dependency', desc: `${importDependency.toFixed(1)}% import dependency`, level: importDependency >= 70 ? 'high' : importDependency >= 40 ? 'medium' : 'low' },
+      { name: 'Lead Time Variability', desc: `${leadTime.toFixed(0)} days variance`, level: leadTime >= 8 ? 'high' : leadTime >= 4 ? 'medium' : 'low' },
+      { name: 'Backup Planning', desc: entry.emergency_backup_plan ? 'Emergency backup plan available' : 'No emergency backup plan set', level: entry.emergency_backup_plan ? 'low' : 'high' },
+      { name: 'Creditors Payable', desc: `₹ ${ageingTotal.toFixed(2)} outstanding in ageing`, level: ageingTotal >= 1000000 ? 'high' : ageingTotal >= 250000 ? 'medium' : 'low' },
+      { name: 'Payment Discipline', desc: entry.payment_discipline || 'Not specified', level: entry.payment_discipline === 'Delayed' ? 'high' : entry.payment_discipline === 'On-time' ? 'low' : 'medium' },
+      { name: 'Outstanding Amount', desc: `₹ ${outstandingAmounts.reduce((sum, value) => sum + value, 0).toFixed(2)} total open balance`, level: outstandingAmounts.reduce((sum, value) => sum + value, 0) >= 500000 ? 'high' : outstandingAmounts.reduce((sum, value) => sum + value, 0) >= 100000 ? 'medium' : 'low' },
+    ],
+    trend: [],
+    riskLevel: riskLevelFromScore(score),
+    status: statusFromRaw(entry.status),
+    raw: entry,
+  };
+};
+
 // --- Main Dashboard ---
 export function DashboardPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const companyId = user?.company_id ?? user?.companyId ?? null;
+  const [entries, setEntries] = useState([]);
   const [selectedIdx, setSelectedIdx] = useState(0);
-  const s = SUPPLIERS[selectedIdx];
-  
-  const radarData = Object.entries(s.categories).map(([key, val]) => ({ subject: key, value: val }));
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const loadEntries = async () => {
+      if (!companyId) {
+        setEntries([]);
+        setError('Company not found for the current user.');
+        return;
+      }
+
+      try {
+        setLoading(true);
+        setError('');
+        const res = await axios.get(`${BaseUrl}/monthly-supplier-entry/company/${companyId}`);
+
+        if (res?.data?.success) {
+          const mapped = (res.data.data || []).map(buildEntryModel);
+          mapped.forEach((entry, index) => {
+            if (index > 0) {
+              const previous = mapped[index - 1];
+              entry.scoreDelta = entry.score - previous.score;
+            }
+          });
+          setEntries(mapped);
+          setSelectedIdx(0);
+        } else {
+          setEntries([]);
+          setError(res?.data?.message || 'Failed to load monthly entries.');
+        }
+      } catch (loadError) {
+        console.error('Error loading monthly entries:', loadError);
+        setEntries([]);
+        setError(loadError?.response?.data?.message || 'Failed to load monthly entries.');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadEntries();
+  }, [companyId]);
+
+  const s = entries[selectedIdx] || {
+    name: 'No data',
+    score: 0,
+    dep: 0,
+    health: 0,
+    scoreDelta: 0,
+    categories: { Sourcing: 0, Safety: 0, Operational: 0, Service: 0, Financial: 0, Stability: 0 },
+    healthBars: [],
+    risks: [],
+    trend: [],
+    riskLevel: 'Low',
+    status: 'Moderate',
+    raw: null,
+  };
+
+  const radarData = Object.entries(s.categories || {}).map(([key, val]) => ({ subject: key, value: val }));
   const scoreColor2 = s.score >= 7 ? "#10b981" : s.score >= 5 ? "#f59e0b" : "#ef4444";
+  const trendData = useMemo(() => entries.map((entry) => ({
+    month: `${monthLabelMap[entry.raw.entry_month] || entry.raw.entry_month} ${String(entry.raw.entry_year).slice(-2)}`,
+    score: entry.score,
+  })), [entries]);
 
   return (
     <Layout title="Supplier Dashboard">
@@ -170,15 +366,28 @@ export function DashboardPage() {
         </div>
       </div>
 
+      {error && (
+        <div className="mb-6 rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+          {error}
+        </div>
+      )}
+
       {/* Selector */}
       <div className="flex items-center gap-4 mb-8">
-        <label className="text-sm font-semibold text-gray-600">Supplier</label>
+        <label className="text-sm font-semibold text-gray-600">Month</label>
         <select 
           className="flex-1 max-w-xs px-4 py-2.5 border border-gray-300 rounded-xl bg-white text-gray-900 focus:ring-2 focus:ring-offset-1 focus:ring-gray-900 focus:border-gray-900 outline-none transition-all"
           value={selectedIdx} 
           onChange={(e) => setSelectedIdx(Number(e.target.value))}
+          disabled={loading || entries.length === 0}
         >
-          {SUPPLIERS.map((sup, i) => <option key={i} value={i}>{sup.name}</option>)}
+          {loading ? (
+            <option>Loading...</option>
+          ) : entries.length === 0 ? (
+            <option>No entries found</option>
+          ) : (
+            entries.map((entry, i) => <option key={entry.id} value={i}>{entry.name}</option>)
+          )}
         </select>
       </div>
 
@@ -267,7 +476,7 @@ export function DashboardPage() {
         <div className="col-span-1 lg:col-span-3 bg-white rounded-2xl border border-gray-100 p-6 shadow-sm">
           <div className="text-sm font-bold text-gray-900 mb-4">Historical Trend</div>
           <ResponsiveContainer width="100%" height={240}>
-            <LineChart data={s.trend} margin={{ top: 5, right: 20, left: -10, bottom: 5 }}>
+            <LineChart data={trendData} margin={{ top: 5, right: 20, left: -10, bottom: 5 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" vertical={false} />
               <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#9ca3af' }} axisLine={{ stroke: '#e5e7eb' }} tickLine={false} />
               <YAxis domain={[0, 10]} tick={{ fontSize: 12, fill: '#9ca3af' }} axisLine={false} tickLine={false} />
@@ -304,7 +513,15 @@ export function DashboardPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {SUPPLIERS.map((sup, i) => (
+              {loading ? (
+                <tr>
+                  <td className="px-6 py-6 text-gray-500" colSpan={6}>Loading monthly entries...</td>
+                </tr>
+              ) : entries.length === 0 ? (
+                <tr>
+                  <td className="px-6 py-6 text-gray-500" colSpan={6}>No monthly entries found for this company.</td>
+                </tr>
+              ) : entries.map((sup, i) => (
                 <tr 
                   key={i} 
                   onClick={() => setSelectedIdx(i)} 
