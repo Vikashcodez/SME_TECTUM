@@ -5,7 +5,8 @@ import {
     getSupplierById,
     updateSupplier,
     deleteSupplier,
-    searchSuppliers
+    searchSuppliers,
+    getSuppliersByCompanyId
 } from '../../controllers/supplier/supplierMaster.Controller.js';
 
 const supplierMasterRouter = express.Router();
@@ -15,6 +16,8 @@ supplierMasterRouter.get('/', getAllSuppliers);
 supplierMasterRouter.get('/search', searchSuppliers);
 supplierMasterRouter.get('/:id', getSupplierById);
 supplierMasterRouter.put('/:id', updateSupplier);
+supplierMasterRouter.get('/company/:company_id', getSuppliersByCompanyId);
+supplierMasterRouter.get('/comapany/:company_id', getSuppliersByCompanyId);
 supplierMasterRouter.delete('/:id', deleteSupplier);
 
 export default supplierMasterRouter;

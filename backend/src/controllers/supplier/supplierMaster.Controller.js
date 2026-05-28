@@ -61,7 +61,7 @@ export const getAllSuppliers = async (req, res) => {
         let query = `
             SELECT s.*, c.company_name 
             FROM suppliers_master s
-            LEFT JOIN companies c ON s.company_id = c.company_id
+            LEFT JOIN company c ON s.company_id = c.company_id
         `;
         let values = [];
         let countQuery = 'SELECT COUNT(*) FROM suppliers_master';
@@ -115,7 +115,7 @@ export const getSupplierById = async (req, res) => {
         const query = `
             SELECT s.*, c.company_name 
             FROM suppliers_master s
-            LEFT JOIN companies c ON s.company_id = c.company_id
+            LEFT JOIN company c ON s.company_id = c.company_id
             WHERE s.supplier_id = $1
         `;
 
@@ -295,7 +295,7 @@ export const searchSuppliers = async (req, res) => {
         let query = `
             SELECT s.*, c.company_name 
             FROM suppliers_master s
-            LEFT JOIN companies c ON s.company_id = c.company_id
+            LEFT JOIN company c ON s.company_id = c.company_id
             WHERE 
                 s.supplier_name ILIKE $1 OR
                 s.gstin ILIKE $1 OR
@@ -322,6 +322,34 @@ export const searchSuppliers = async (req, res) => {
         });
     } catch (error) {
         console.error('Error searching suppliers:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Internal server error',
+            error: error.message
+        });
+    }
+};
+
+// Supplier By company_id 
+export const getSuppliersByCompanyId = async (req, res) => {
+    try {
+        const { company_id } = req.params;
+        const query = `
+            SELECT s.*, c.company_name
+            FROM suppliers_master s
+            LEFT JOIN company c ON s.company_id = c.company_id
+            WHERE s.company_id = $1
+            ORDER BY s.supplier_name
+        `;
+        const result = await pool.query(query, [company_id]);
+        res.status(200).json({
+            success: true,
+            message: 'Suppliers retrieved successfully',
+            data: result.rows
+        });
+    }
+    catch (error) {
+        console.error('Error fetching suppliers by company_id:', error);
         res.status(500).json({
             success: false,
             message: 'Internal server error',

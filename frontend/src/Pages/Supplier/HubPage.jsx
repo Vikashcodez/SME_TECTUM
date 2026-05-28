@@ -1,7 +1,10 @@
 import { useNavigate } from "react-router-dom";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import axios from "axios";
 import Layout from '../../components/layout/Layout';
-import { MASTER_SUPPLIERS_INIT } from "./data";
+import { useAuth } from '../../context/AuthContext';
+
+const BaseUrl = 'http://localhost:5000/api';
 
 // --- Professional SVG Icons (Replacing Emojis) ---
 const IconArrowLeft = () => (
@@ -37,7 +40,52 @@ const IconTable = () => (
 // --- Main Hub Component ---
 export function HubPage() {
   const navigate = useNavigate();
-  const [masterSuppliers] = useState(MASTER_SUPPLIERS_INIT);
+  const { user } = useAuth();
+  const companyId = user?.company_id ?? user?.companyId ?? null;
+  const [masterSuppliers, setMasterSuppliers] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const loadSuppliers = async () => {
+      if (!companyId) {
+        setMasterSuppliers([]);
+        setError("Company not found for the current user.");
+        return;
+      }
+
+      try {
+        setLoading(true);
+        setError("");
+        const res = await axios.get(`${BaseUrl}/supplier-master/company/${companyId}`);
+
+        if (res?.data?.success) {
+          const rows = (res.data.data || []).map((supplier) => ({
+            id: supplier.supplier_id || supplier.id,
+            supplier_name: supplier.supplier_name,
+            gstin: supplier.gstin,
+            contact_person: supplier.contact_person,
+            city: supplier.city,
+            state: supplier.state,
+            created: supplier.created_at ? new Date(supplier.created_at).toLocaleDateString() : "-",
+          }));
+
+          setMasterSuppliers(rows);
+        } else {
+          setMasterSuppliers([]);
+          setError(res?.data?.message || "Failed to load suppliers.");
+        }
+      } catch (err) {
+        console.error("Error loading suppliers:", err);
+        setMasterSuppliers([]);
+        setError(err?.response?.data?.message || "Failed to load suppliers.");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadSuppliers();
+  }, [companyId]);
 
   return (
     <Layout title="Supplier Hub">
@@ -96,6 +144,11 @@ export function HubPage() {
           <IconTable />
           <span className="font-bold text-gray-900">Recent Supplier Master Records</span>
         </div>
+        {error && (
+          <div className="px-6 py-4 text-sm font-medium text-red-600 bg-red-50 border-b border-red-100">
+            {error}
+          </div>
+        )}
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-gray-50/50 border-b border-gray-100">
@@ -106,14 +159,22 @@ export function HubPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {masterSuppliers.map(s => (
+              {loading ? (
+                <tr>
+                  <td className="px-6 py-6 text-gray-500" colSpan={7}>Loading suppliers...</td>
+                </tr>
+              ) : masterSuppliers.length === 0 ? (
+                <tr>
+                  <td className="px-6 py-6 text-gray-500" colSpan={7}>No suppliers found for this company.</td>
+                </tr>
+              ) : masterSuppliers.map(s => (
                 <tr key={s.id} className="hover:bg-gray-50 transition-colors cursor-pointer">
                   <td className="px-6 py-4 font-bold text-teal-600">#{s.id}</td>
-                  <td className="px-6 py-4 font-semibold text-gray-900">{s.name}</td>
+                  <td className="px-6 py-4 font-semibold text-gray-900">{s.supplier_name}</td>
                   <td className="px-6 py-4">
                     <span className="font-mono text-xs text-gray-600 bg-gray-100 px-2 py-1 rounded">{s.gstin}</span>
                   </td>
-                  <td className="px-6 py-4 text-gray-700">{s.contact}</td>
+                  <td className="px-6 py-4 text-gray-700">{s.contact_person}</td>
                   <td className="px-6 py-4 text-gray-700">{s.city}</td>
                   <td className="px-6 py-4 text-gray-700">{s.state}</td>
                   <td className="px-6 py-4 text-xs text-gray-500 font-medium">{s.created}</td>
