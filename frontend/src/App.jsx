@@ -17,6 +17,7 @@ import { MasterPage } from './Pages/Supplier/SupplierMasterForm';
 import { EntryPage } from './Pages/Supplier/MonthlyEntryForm';
 import  DeliveryManagement from './Pages/Operations/DeliveryManagement';
 import QualityManagement from './Pages/Operations/QualityManagement';
+import ProductionManagement from './Pages/Operations/ProductionManagement';
 import Layout from './components/layout/Layout';
 
 
@@ -129,6 +130,19 @@ const App = () => {
               <ProtectedRoute>
                 <Layout title="Operations">
                   <QualityManagement />
+                </Layout>
+              </ProtectedRoute>
+            }
+          /> 
+
+
+          
+          <Route
+            path="/production-management"
+            element={
+              <ProtectedRoute>
+                <Layout title="Operations">
+                  <ProductionManagement />
                 </Layout>
               </ProtectedRoute>
             }

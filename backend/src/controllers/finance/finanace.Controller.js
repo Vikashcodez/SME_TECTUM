@@ -346,7 +346,7 @@ export const getFinancialById = async (req, res) => {
       SELECT 
         f.*,
         c.company_name as company_name,
-        u.username as created_by_name
+        u.employee_name as created_by_name
       FROM financials f
       LEFT JOIN company c ON f.company_id = c.company_id
       LEFT JOIN users u ON f.created_by = u.user_id

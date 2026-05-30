@@ -291,7 +291,7 @@ export const getAllProductionEntries = async (req, res) => {
       SELECT 
         pe.*,
         c.company_name as company_name,
-        u.username as created_by_name,
+        u.employee_name as created_by_name,
         CASE 
           WHEN pe.capacity_utilization >= 85 THEN 'Excellent'
           WHEN pe.capacity_utilization >= 70 THEN 'Good'
@@ -390,7 +390,7 @@ export const getProductionEntryById = async (req, res) => {
       SELECT 
         pe.*,
         c.company_name as company_name,
-        u.username as created_by_name,
+        u.employee_name as created_by_name,
         CASE 
           WHEN pe.capacity_utilization >= 85 THEN 'Excellent'
           WHEN pe.capacity_utilization >= 70 THEN 'Good'

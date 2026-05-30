@@ -19,7 +19,8 @@ const Sidebar = ({ isOpen, onClose }) => {
       icon: <MdDashboard />,
       submenu: [
         { name: 'Delivery Management', icon: <MdDashboard />, path: '/delivery-management' },
-        { name: 'Quality Management', icon: <MdDashboard />, path: '/quality-management' }
+        { name: 'Quality Management', icon: <MdDashboard />, path: '/quality-management' },
+        { name: 'Production Management', icon: <MdDashboard />, path: '/production-management' }
       ]
     }
   ];
