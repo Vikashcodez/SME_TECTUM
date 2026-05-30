@@ -11,6 +11,7 @@ import monthlyDeliveryRouter from './src/routes/operations/monthlyDelevery.Route
 import monthlyQualityRouter from './src/routes/operations/monthlyQuality.Routes.js';
 import monthlyProductionRouter from './src/routes/operations/monthlyProduction.Routes.js';
 import inventorySupplyRouter from './src/routes/operations/inventorySupply.Routes.js';
+import oemReadinessRouter from './src/routes/deliveryPerformace/oemReadiness.Routes.js';
 
 
 
@@ -34,6 +35,7 @@ app.use('/api/monthly-delivery',monthlyDeliveryRouter);
 app.use('/api/monthly-quality', monthlyQualityRouter);
 app.use('/api/monthly-production', monthlyProductionRouter);
 app.use('/api/inventory-supply', inventorySupplyRouter);
+app.use('/api/oem-readiness', oemReadinessRouter);
 
 // Health check route
 app.get('/health', (req, res) => {

@@ -611,7 +611,8 @@ await pool.query(`
     CREATE TABLE IF NOT EXISTS oem_readiness_entries (
     oem_readiness_id SERIAL PRIMARY KEY,
     company_id INTEGER NOT NULL REFERENCES company(company_id) ON DELETE CASCADE,
-    entry_date DATE NOT NULL,
+    entry_month INTEGER NOT NULL,
+    entry_year INTEGER NOT NULL,
     production_capacity_per_month INTEGER DEFAULT 0,
     current_utilization_percent NUMERIC(5,2) DEFAULT 0,
     quality_certification TEXT,
