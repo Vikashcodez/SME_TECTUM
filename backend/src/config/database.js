@@ -599,9 +599,8 @@ await pool.query(`
 
     craeted_by INTEGER REFERENCES users(user_id) ON DELETE SET NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 
-    UNIQUE(company_id, entry_month, entry_year)
 );
 `);
 
