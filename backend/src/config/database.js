@@ -499,6 +499,112 @@ CREATE TABLE IF NOT EXISTS supplier_creditor_ageing (
 `);
 
 
+//Operations Module 
+
+//monthly Delevery entry table
+await pool.query(`
+CREATE TABLE IF NOT EXISTS monthly_delivery_entries (
+    delivery_entry_id SERIAL PRIMARY KEY,
+    company_id INTEGER NOT NULL REFERENCES company(company_id) ON DELETE CASCADE,
+    entry_month INTEGER NOT NULL,
+    entry_year INTEGER NOT NULL,
+    total_orders_received INTEGER DEFAULT 0,
+    order_delivered_on_time INTEGER DEFAULT 0,
+    orders_delayed INTEGER DEFAULT 0,
+    on_time_delivery_percent NUMERIC(5,2) DEFAULT 0,
+    average_lead_time_days NUMERIC(5,2) DEFAULT 0,
+    delay_reasons TEXT,
+    created_by INTEGER REFERENCES users(user_id) ON DELETE SET NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+`);
+
+//monthly Quality entry table
+await pool.query(`
+CREATE TABLE IF NOT EXISTS monthly_quality_entries (
+    quality_entry_id SERIAL PRIMARY KEY,
+    company_id INTEGER NOT NULL REFERENCES company(company_id) ON DELETE CASCADE,
+    entry_month INTEGER NOT NULL,
+    entry_year INTEGER NOT NULL,
+    total_production_quantity NUMERIC(18,2) DEFAULT 0,
+    rejected_quantity NUMERIC(18,2) DEFAULT 0,
+    reworked_quantity NUMERIC(18,2) DEFAULT 0,
+    rejection_rate_percent NUMERIC(5,2) DEFAULT 0,
+    customer_complaints INTEGER DEFAULT 0,
+    rework_cost NUMERIC(18,2) DEFAULT 0,
+    quality_certifications VARCHAR(255),
+    is_traceability_system BOOLEAN DEFAULT FALSE
+);
+`);
+
+//monthly production entry table
+await pool.query(`
+CREATE TABLE IF NOT EXISTS production_entries (
+    production_entry_id SERIAL PRIMARY KEY,
+    company_id INTEGER NOT NULL REFERENCES company(company_id) ON DELETE CASCADE,
+    entry_date DATE NOT NULL,
+
+    -- Capacity & Output
+    installed_capacity INTEGER DEFAULT 0,
+    actual_production INTEGER DEFAULT 0,
+    capacity_utilization NUMERIC(5,2) DEFAULT 0,
+    max_monthly_capacity INTEGER DEFAULT 0,
+
+    -- Machine & Labor Stability
+    machine_breakdown_frequency VARCHAR(50),
+    workers_adequately_skilled BOOLEAN DEFAULT FALSE,
+    workforce_count INTEGER DEFAULT 0,
+    machine_downtime_hours NUMERIC(10,2) DEFAULT 0,
+
+    -- Production Delays
+    raw_material_delay BOOLEAN DEFAULT FALSE,
+    machine_breakdown_delay BOOLEAN DEFAULT FALSE,
+    labour_shortage_delay BOOLEAN DEFAULT FALSE,
+    power_issues_delay BOOLEAN DEFAULT FALSE,
+    planning_scheduling_delay BOOLEAN DEFAULT FALSE,
+
+    other_delay_reason TEXT,
+    created_by INTEGER REFERENCES users(user_id) ON DELETE SET NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+`)
+
+
+// monthly inventrory_supply_entry table
+await pool.query(`
+    CREATE TABLE IF NOT EXISTS inventory_supply_entries (
+    inventory_entry_id SERIAL PRIMARY KEY,
+    company_id INTEGER NOT NULL REFERENCES company(company_id) ON DELETE CASCADE,
+    entry_month INTEGER NOT NULL,
+    entry_year INTEGER NOT NULL,
+
+    -- Raw Material
+    raw_material_opening_stock NUMERIC(18,2) DEFAULT 0,
+    raw_material_used NUMERIC(18,2) DEFAULT 0,
+    raw_material_closing_stock NUMERIC(18,2) DEFAULT 0,
+
+    -- Work In Progress
+    wip_opening_stock NUMERIC(18,2) DEFAULT 0,
+    wip_closing_stock NUMERIC(18,2) DEFAULT 0,
+
+    -- Finished Goods
+    finished_goods_opening_stock NUMERIC(18,2) DEFAULT 0,
+    finished_goods_closing_stock NUMERIC(18,2) DEFAULT 0,
+
+    -- Supply Risk Indicators
+    stockout_incidents INTEGER DEFAULT 0,
+    raw_material_lead_time_days INTEGER DEFAULT 0,
+
+    craeted_by INTEGER REFERENCES users(user_id) ON DELETE SET NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    UNIQUE(company_id, entry_month, entry_year)
+);
+`);
+
         await pool.query(`
             ALTER TABLE company
             ADD CONSTRAINT fk_company_updated_by
