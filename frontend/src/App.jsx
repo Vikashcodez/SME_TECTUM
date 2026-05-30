@@ -21,6 +21,8 @@ import ProductionManagement from './Pages/Operations/ProductionManagement';
 import InventorySupplyManagement from './Pages/Operations/InventorySupplyManagement';
 import Layout from './components/layout/Layout';
 import OperationsDashboard from './Pages/Operations/OperationsDashboard';
+import OEMReadinessManagement from './Pages/DeliveryPerformace/oemReadiness';
+import DeliveryPerformanceDashboard from './Pages/DeliveryPerformace/deliveryPerformaceDashboard';
 
 
 const FinanceEntryPage = () => {
@@ -167,6 +169,30 @@ const App = () => {
               <ProtectedRoute>
                 <Layout title="Operations">
                   <OperationsDashboard />
+                </Layout>
+              </ProtectedRoute>
+            }
+          /> 
+
+           <Route
+            path="/oem-readiness-management"
+            element={
+              <ProtectedRoute>
+                <Layout title="Operations">
+                  <OEMReadinessManagement />
+                </Layout>
+              </ProtectedRoute>
+            }
+          /> 
+
+        
+
+           <Route
+            path="/delivery-performance-dashboard"
+            element={
+              <ProtectedRoute>
+                <Layout title="Operations">
+                  <DeliveryPerformanceDashboard />
                 </Layout>
               </ProtectedRoute>
             }

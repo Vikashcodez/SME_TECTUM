@@ -353,7 +353,7 @@ export const getAllOEMReadinessEntries = async (req, res) => {
       SELECT 
         ore.*,
         c.company_name as company_name,
-        u.username as created_by_name,
+        u.employee_name as created_by_name,
         -- Calculate readiness score dynamically
         ROUND(
           LEAST(25, (ore.production_capacity_per_month / 10000) * 25) +
@@ -513,7 +513,7 @@ export const getOEMReadinessEntryById = async (req, res) => {
       SELECT 
         ore.*,
         c.company_name as company_name,
-        u.username as created_by_name,
+        u.employee_name as created_by_name,
         ROUND(
           LEAST(25, (ore.production_capacity_per_month / 10000) * 25) +
           LEAST(20, (ore.current_utilization_percent / 100) * 20) +

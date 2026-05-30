@@ -24,6 +24,15 @@ const Sidebar = ({ isOpen, onClose }) => {
         { name: 'Production Management', icon: <MdDashboard />, path: '/production-management' },
         { name: 'Inventory & Supply Management', icon: <MdDashboard />, path: '/inventory-supply-management' }
       ]
+    },
+    {
+      name: 'Delivery & Performance',
+      icon: <MdDashboard />,
+      submenu: [
+         { name: 'Delivery & Performance Dashboard', icon: <MdDashboard />, path: '/delivery-performance-dashboard' },
+        { name: 'OEM Readiness Management', icon: <MdDashboard />, path: '/oem-readiness-management' }
+        
+      ]
     }
   ];
 

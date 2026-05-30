@@ -15,11 +15,11 @@ const oemReadinessRouter = express.Router();
 
 oemReadinessRouter.post('/', createOEMReadinessEntry);
 oemReadinessRouter.post('/bulk', bulkCreateOEMReadinessEntries);
-oemReadinessRouter.put('/:oem_readiness_id', updateOEMReadinessEntry);
-oemReadinessRouter.delete('/:oem_readiness_id', deleteOEMReadinessEntry);
-oemReadinessRouter.get('/', getAllOEMReadinessEntries);
-oemReadinessRouter.get('/:oem_readiness_id', getOEMReadinessEntryById);
 oemReadinessRouter.get('/summary', getOEMReadinessSummary);
 oemReadinessRouter.get('/trend', getOEMReadinessTrend);
+oemReadinessRouter.get('/', getAllOEMReadinessEntries);
+oemReadinessRouter.get('/:oem_readiness_id', getOEMReadinessEntryById);
+oemReadinessRouter.put('/:oem_readiness_id', updateOEMReadinessEntry);
+oemReadinessRouter.delete('/:oem_readiness_id', deleteOEMReadinessEntry);
 
 export default oemReadinessRouter;
