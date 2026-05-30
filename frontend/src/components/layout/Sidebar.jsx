@@ -20,7 +20,8 @@ const Sidebar = ({ isOpen, onClose }) => {
       submenu: [
         { name: 'Delivery Management', icon: <MdDashboard />, path: '/delivery-management' },
         { name: 'Quality Management', icon: <MdDashboard />, path: '/quality-management' },
-        { name: 'Production Management', icon: <MdDashboard />, path: '/production-management' }
+        { name: 'Production Management', icon: <MdDashboard />, path: '/production-management' },
+        { name: 'Inventory & Supply Management', icon: <MdDashboard />, path: '/inventory-supply-management' }
       ]
     }
   ];
@@ -38,6 +39,7 @@ const Sidebar = ({ isOpen, onClose }) => {
       ...(location.pathname.startsWith('/data-entry') ? { 'Business Profile': true } : {}),
       ...(location.pathname.startsWith('/delivery-management') ? { Operations: true } : {}),
       ...(location.pathname.startsWith('/quality-management') ? { Operations: true } : {}),
+      ...(location.pathname.startsWith('/inventory-supply-management') ? { Operations: true } : {}),
     }));
   }, [location.pathname]);
 

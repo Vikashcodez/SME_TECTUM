@@ -37,7 +37,8 @@ export const createInventoryEntry = async (req, res) => {
       finished_goods_closing_stock,
       stockout_incidents,
       raw_material_lead_time_days,
-      created_by
+      created_by,
+      craeted_by
     } = req.body;
 
     // Validate required fields
@@ -79,7 +80,7 @@ export const createInventoryEntry = async (req, res) => {
         wip_opening_stock, wip_closing_stock,
         finished_goods_opening_stock, finished_goods_closing_stock,
         stockout_incidents, raw_material_lead_time_days,
-        created_by
+        craeted_by
       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
       RETURNING *
     `;
@@ -97,7 +98,7 @@ export const createInventoryEntry = async (req, res) => {
       finished_goods_closing_stock || 0,
       stockout_incidents || 0,
       raw_material_lead_time_days || 0,
-      craeted_by || null
+      created_by ?? craeted_by ?? null
     ];
 
     const result = await pool.query(query, values);
@@ -134,6 +135,7 @@ export const updateInventoryEntry = async (req, res) => {
       finished_goods_closing_stock,
       stockout_incidents,
       raw_material_lead_time_days,
+      created_by,
       craeted_by
     } = req.body;
 
@@ -216,7 +218,7 @@ export const updateInventoryEntry = async (req, res) => {
       finished_goods_closing_stock !== undefined ? finished_goods_closing_stock : null,
       stockout_incidents !== undefined ? stockout_incidents : null,
       raw_material_lead_time_days !== undefined ? raw_material_lead_time_days : null,
-      craeted_by !== undefined ? craeted_by : null,
+      created_by ?? craeted_by ?? null,
       inventory_entry_id
     ];
 
@@ -282,7 +284,7 @@ export const getAllInventoryEntries = async (req, res) => {
       SELECT 
         ise.*,
         c.company_name as company_name,
-        u.username as created_by_name,
+        u.employee_name as created_by_name,
         -- Calculate inventory turnover ratio (Raw Material Used / Average Raw Material Stock)
         CASE 
           WHEN (ise.raw_material_opening_stock + ise.raw_material_closing_stock) / 2 > 0 
@@ -387,7 +389,7 @@ export const getInventoryEntryById = async (req, res) => {
       SELECT 
         ise.*,
         c.company_name as company_name,
-        u.username as created_by_name,
+        u.employee_name as created_by_name,
         CASE 
           WHEN (ise.raw_material_opening_stock + ise.raw_material_closing_stock) / 2 > 0 
           THEN ROUND((ise.raw_material_used / ((ise.raw_material_opening_stock + ise.raw_material_closing_stock) / 2))::numeric, 2)
@@ -619,7 +621,7 @@ export const bulkCreateInventoryEntries = async (req, res) => {
           finished_goods_closing_stock || 0,
           stockout_incidents || 0,
           raw_material_lead_time_days || 0,
-          craeted_by || null
+          entry.created_by ?? entry.craeted_by ?? null
         ];
 
         const result = await pool.query(query, values);

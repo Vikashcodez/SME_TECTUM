@@ -18,6 +18,7 @@ import { EntryPage } from './Pages/Supplier/MonthlyEntryForm';
 import  DeliveryManagement from './Pages/Operations/DeliveryManagement';
 import QualityManagement from './Pages/Operations/QualityManagement';
 import ProductionManagement from './Pages/Operations/ProductionManagement';
+import InventorySupplyManagement from './Pages/Operations/InventorySupplyManagement';
 import Layout from './components/layout/Layout';
 
 
@@ -143,6 +144,17 @@ const App = () => {
               <ProtectedRoute>
                 <Layout title="Operations">
                   <ProductionManagement />
+                </Layout>
+              </ProtectedRoute>
+            }
+          /> 
+
+          <Route
+            path="/inventory-supply-management"
+            element={
+              <ProtectedRoute>
+                <Layout title="Operations">
+                  <InventorySupplyManagement />
                 </Layout>
               </ProtectedRoute>
             }
