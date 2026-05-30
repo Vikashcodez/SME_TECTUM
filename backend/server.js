@@ -9,6 +9,8 @@ import supplierMasterRouter from './src/routes/supplier/supplierMaster.Routes.js
 import monthlySupplierEntryRouter from './src/routes/supplier/monthlySupplierEntry.Routes.js';
 import monthlyDeliveryRouter from './src/routes/operations/monthlyDelevery.Routes.js';
 import monthlyQualityRouter from './src/routes/operations/monthlyQuality.Routes.js';
+import monthlyProductionRouter from './src/routes/operations/monthlyProduction.Routes.js';
+
 
 
 dotenv.config();
@@ -29,6 +31,7 @@ app.use('/api/supplier-master', supplierMasterRouter);
 app.use('/api/monthly-supplier-entry', monthlySupplierEntryRouter);
 app.use('/api/monthly-delivery',monthlyDeliveryRouter);
 app.use('/api/monthly-quality', monthlyQualityRouter);
+app.use('/api/monthly-production', monthlyProductionRouter);
 
 // Health check route
 app.get('/health', (req, res) => {
