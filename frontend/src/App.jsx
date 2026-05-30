@@ -16,6 +16,7 @@ import { HubPage } from './Pages/Supplier/HubPage';
 import { MasterPage } from './Pages/Supplier/SupplierMasterForm';
 import { EntryPage } from './Pages/Supplier/MonthlyEntryForm';
 import  DeliveryManagement from './Pages/Operations/DeliveryManagement';
+import Layout from './components/layout/Layout';
 
 
 const FinanceEntryPage = () => {
@@ -114,7 +115,9 @@ const App = () => {
             path="/delivery-management"
             element={
               <ProtectedRoute>
-                <DeliveryManagement />
+                <Layout title="Operations">
+                  <DeliveryManagement />
+                </Layout>
               </ProtectedRoute>
             }
           /> 

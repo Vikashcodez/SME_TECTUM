@@ -246,7 +246,7 @@ export const getAllDeliveryEntries = async (req, res) => {
       SELECT 
         mde.*,
         c.company_name as company_name,
-        u.username as created_by_name
+        u.employee_name as created_by_name
       FROM monthly_delivery_entries mde
       LEFT JOIN company c ON mde.company_id = c.company_id
       LEFT JOIN users u ON mde.created_by = u.user_id
@@ -333,7 +333,7 @@ export const getDeliveryEntryById = async (req, res) => {
       SELECT 
         mde.*,
         c.company_name as company_name,
-        u.username as created_by_name
+        u.employee_name as created_by_name
       FROM monthly_delivery_entries mde
       LEFT JOIN company c ON mde.company_id = c.company_id
       LEFT JOIN users u ON mde.created_by = u.user_id

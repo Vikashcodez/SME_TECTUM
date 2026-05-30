@@ -16,7 +16,7 @@ monthlyDeliveryRouter.post('/', createDeliveryEntry);
 monthlyDeliveryRouter.put('/:delivery_entry_id', updateDeliveryEntry);
 monthlyDeliveryRouter.delete('/:delivery_entry_id', deleteDeliveryEntry);
 monthlyDeliveryRouter.get('/', getAllDeliveryEntries);
-monthlyDeliveryRouter.get('/:delivery_entry_id', getDeliveryEntryById);
 monthlyDeliveryRouter.get('/summary', getDeliverySummary);
+monthlyDeliveryRouter.get('/:delivery_entry_id', getDeliveryEntryById);
 
 export default monthlyDeliveryRouter;
