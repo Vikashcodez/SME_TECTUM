@@ -14,6 +14,13 @@ const Sidebar = ({ isOpen, onClose }) => {
     { name: 'Business Profile', icon: <IoMdDocument />, path: '/data-entry/business-profile' },
     { name: 'Finance', icon: <TbReportAnalytics />, path: '/FinacleReport' },
     { name: 'Supplier', icon: <FaShop />, path: '/supplier-dashboard' },
+    {
+      name: 'Operations',
+      icon: <MdDashboard />,
+      submenu: [
+        { name: 'Delivery Management', icon: <MdDashboard />, path: '/delivery-management' }
+      ]
+    }
   ];
 
   const toggleMenu = (menuName) => {
@@ -27,6 +34,7 @@ const Sidebar = ({ isOpen, onClose }) => {
     setExpandedMenus((prev) => ({
       ...prev,
       ...(location.pathname.startsWith('/data-entry') ? { 'Business Profile': true } : {}),
+      ...(location.pathname.startsWith('/delivery-management') ? { Operations: true } : {}),
     }));
   }, [location.pathname]);
 
@@ -109,6 +117,7 @@ const Sidebar = ({ isOpen, onClose }) => {
                             {location.pathname === subitem.path && (
                               <span className="absolute left-0 top-1/2 -translate-x-[22px] -translate-y-1/2 w-1.5 h-1.5 rounded-full bg-teal-400"></span>
                             )}
+                            {subitem.icon && <span className="text-base">{subitem.icon}</span>}
                             {subitem.name}
                           </Link>
                         ))}
