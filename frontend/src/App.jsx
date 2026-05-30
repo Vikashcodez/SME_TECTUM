@@ -16,6 +16,7 @@ import { HubPage } from './Pages/Supplier/HubPage';
 import { MasterPage } from './Pages/Supplier/SupplierMasterForm';
 import { EntryPage } from './Pages/Supplier/MonthlyEntryForm';
 import  DeliveryManagement from './Pages/Operations/DeliveryManagement';
+import QualityManagement from './Pages/Operations/QualityManagement';
 import Layout from './components/layout/Layout';
 
 
@@ -117,6 +118,17 @@ const App = () => {
               <ProtectedRoute>
                 <Layout title="Operations">
                   <DeliveryManagement />
+                </Layout>
+              </ProtectedRoute>
+            }
+          /> 
+
+          <Route
+            path="/quality-management"
+            element={
+              <ProtectedRoute>
+                <Layout title="Operations">
+                  <QualityManagement />
                 </Layout>
               </ProtectedRoute>
             }
