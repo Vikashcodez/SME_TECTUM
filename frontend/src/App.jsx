@@ -20,6 +20,7 @@ import QualityManagement from './Pages/Operations/QualityManagement';
 import ProductionManagement from './Pages/Operations/ProductionManagement';
 import InventorySupplyManagement from './Pages/Operations/InventorySupplyManagement';
 import Layout from './components/layout/Layout';
+import OperationsDashboard from './Pages/Operations/OperationsDashboard';
 
 
 const FinanceEntryPage = () => {
@@ -155,6 +156,17 @@ const App = () => {
               <ProtectedRoute>
                 <Layout title="Operations">
                   <InventorySupplyManagement />
+                </Layout>
+              </ProtectedRoute>
+            }
+          /> 
+
+            <Route
+            path="/operations-dashboard"
+            element={
+              <ProtectedRoute>
+                <Layout title="Operations">
+                  <OperationsDashboard />
                 </Layout>
               </ProtectedRoute>
             }
