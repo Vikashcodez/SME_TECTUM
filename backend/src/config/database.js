@@ -604,6 +604,26 @@ await pool.query(`
 );
 `);
 
+// Delivery Performance  module
+
+//OEM Readiness entry table
+await pool.query(`
+    CREATE TABLE IF NOT EXISTS oem_readiness_entries (
+    oem_readiness_id SERIAL PRIMARY KEY,
+    company_id INTEGER NOT NULL REFERENCES company(company_id) ON DELETE CASCADE,
+    entry_date DATE NOT NULL,
+    production_capacity_per_month INTEGER DEFAULT 0,
+    current_utilization_percent NUMERIC(5,2) DEFAULT 0,
+    quality_certification TEXT,
+    major_customers_count INTEGER DEFAULT 0,
+    years_in_operation INTEGER DEFAULT 0,
+    skilled_workforce_count INTEGER DEFAULT 0,
+    created_by INTEGER REFERENCES users(user_id) ON DELETE SET NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+`);
+
         await pool.query(`
             ALTER TABLE company
             ADD CONSTRAINT fk_company_updated_by
