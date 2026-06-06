@@ -23,6 +23,7 @@ import Layout from './components/layout/Layout';
 import OperationsDashboard from './Pages/Operations/OperationsDashboard';
 import OEMReadinessManagement from './Pages/DeliveryPerformace/oemReadiness';
 import DeliveryPerformanceDashboard from './Pages/DeliveryPerformace/deliveryPerformaceDashboard';
+import QualityControlDashboard from './Pages/Quality/QualityControlDashboard';
 
 
 const FinanceEntryPage = () => {
@@ -193,6 +194,18 @@ const App = () => {
               <ProtectedRoute>
                 <Layout title="Operations">
                   <DeliveryPerformanceDashboard />
+                </Layout>
+              </ProtectedRoute>
+            }
+          /> 
+
+
+          <Route
+            path="/quality-control-dashboard"
+            element={
+              <ProtectedRoute>
+                <Layout title="Quality Control">
+                  <QualityControlDashboard />
                 </Layout>
               </ProtectedRoute>
             }

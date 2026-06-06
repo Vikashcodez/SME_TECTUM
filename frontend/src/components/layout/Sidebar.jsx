@@ -33,7 +33,8 @@ const Sidebar = ({ isOpen, onClose }) => {
         { name: 'OEM Readiness Management', icon: <MdDashboard />, path: '/oem-readiness-management' }
         
       ]
-    }
+    },
+    { name: 'Quality Control', icon: <MdDashboard />, path: '/quality-control-dashboard' }
   ];
 
   const toggleMenu = (menuName) => {

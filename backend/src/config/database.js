@@ -625,6 +625,109 @@ await pool.query(`
 );
 `);
 
+
+// // Quality Control Module
+
+// // Monthly Compliance entry table
+// await pool.query(`
+//     CREATE TABLE IF NOT EXISTS monthly_compliance_entries (
+//     compliance_id SERIAL PRIMARY KEY,
+//     company_id INTEGER NOT NULL REFERENCES company(company_id) ON DELETE CASCADE,
+//     financial_year INTEGER NOT NULL,
+//     gst_filing_status VARCHAR(30), -- On-time, Delayed, Not Filed
+//     gst_due_date DATE,
+//     gst_actual_filing_date DATE,
+//     gst_payment_delay_days INTEGER DEFAULT 0,
+//     gst_compliance_status VARCHAR(30), -- Fully Compliant, Partially Compliant
+//     filing_discipline VARCHAR(20), -- High, Medium, Low
+//     license_status VARCHAR(20), -- Valid, Expiring Soon, Expired
+//     regulatory_notice_status VARCHAR(20), -- None, Minor, Major
+//     environmental_compliance BOOLEAN DEFAULT TRUE,
+//     consent_renewals_pending BOOLEAN DEFAULT FALSE,
+//     created_by INTEGER REFERENCES users(user_id) ON DELETE SET NULL,
+//     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+//     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+// );
+// `);
+
+// // PF Filing Tracker
+// await pool.query(`
+// CREATE TABLE IF NOT EXISTS pf_filing_tracker (
+//     pf_filing_id SERIAL PRIMARY KEY,
+//     compliance_id INTEGER NOT NULL REFERENCES monthly_compliance_entries(compliance_id) ON DELETE CASCADE,
+//     filing_month VARCHAR(20) NOT NULL,
+//     year INTEGER NOT NULL,
+//     due_date DATE,
+//     filed_date DATE,
+//     payment_due_date DATE,
+//     payment_date DATE,
+//     employer_contribution NUMERIC(18,2) DEFAULT 0,
+//     employee_contribution NUMERIC(18,2) DEFAULT 0,
+//     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+// );
+// `);
+
+// // ESI Filing Tracker
+// await pool.query(`
+//     CREATE TABLE IF NOT EXISTS esi_filing_tracker (
+//     esi_filing_id SERIAL PRIMARY KEY,
+//     compliance_id INTEGER NOT NULL REFERENCES monthly_compliance_entries(compliance_id) ON DELETE CASCADE,
+//     filing_month VARCHAR(20) NOT NULL,
+//     year INTEGER NOT NULL,
+//     due_date DATE,
+//     filed_date DATE,
+//     payment_due_date DATE,
+//     payment_date DATE,
+//     employer_contribution NUMERIC(18,2) DEFAULT 0,
+//     employee_contribution NUMERIC(18,2) DEFAULT 0,
+//     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+// );
+// `);
+
+
+// // TDS Monthly Payments
+// await pool.query(`
+//     CREATE TABLE IF NOT EXISTS tds_monthly_payments (
+//     tds_payment_id SERIAL PRIMARY KEY,
+//     compliance_id INTEGER NOT NULL
+//     REFERENCES monthly_compliance_entries(compliance_id)
+//     ON DELETE CASCADE,
+//     payment_month VARCHAR(20) NOT NULL,
+//     due_date DATE,
+//     paid_date DATE,
+//     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+// );
+// `);
+
+// //TDS Quarterly Returns
+// await pool.query(`
+//     CREATE TABLE IF NOT EXISTS tds_quarterly_returns (
+//     tds_return_id SERIAL PRIMARY KEY,
+//     compliance_id INTEGER NOT NULL REFERENCES monthly_compliance_entries(compliance_id) ON DELETE CASCADE,
+//     quarter VARCHAR(20) NOT NULL,
+//     form24q_due_date DATE,
+//     form24q_filed_date DATE,
+//     form26q_due_date DATE,
+//     form26q_filed_date DATE,
+//     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+// );
+// `);
+
+
+// //Licenses & Certifications
+// await pool.query(`
+//     CREATE TABLE IF NOT EXISTS compliance_licenses (
+//     license_id SERIAL PRIMARY KEY,
+//     compliance_id INTEGER NOT NULL REFERENCES monthly_compliance_entries(compliance_id) ON DELETE CASCADE, 
+//     license_name VARCHAR(255) NOT NULL,
+//     expiry_date DATE,
+//     status VARCHAR(20), -- Valid, Expiring Soon, Expired
+//     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+// );
+// `);
+
+
+
         await pool.query(`
             ALTER TABLE company
             ADD CONSTRAINT fk_company_updated_by
