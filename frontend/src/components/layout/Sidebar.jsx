@@ -18,7 +18,7 @@ const Sidebar = ({ isOpen, onClose }) => {
       name: 'Operations',
       icon: <MdDashboard />,
       submenu: [
-         { name: 'Operations Dashboard', icon: <MdDashboard />, path: '/operations-dashboard' },
+        { name: 'Operations Dashboard', icon: <MdDashboard />, path: '/operations-dashboard' },
         { name: 'Delivery Management', icon: <MdDashboard />, path: '/delivery-management' },
         { name: 'Quality Management', icon: <MdDashboard />, path: '/quality-management' },
         { name: 'Production Management', icon: <MdDashboard />, path: '/production-management' },
@@ -34,7 +34,8 @@ const Sidebar = ({ isOpen, onClose }) => {
         
       ]
     },
-    { name: 'Quality Control', icon: <MdDashboard />, path: '/quality-control-dashboard' }
+    { name: 'Quality Control', icon: <MdDashboard />, path: '/quality-control-dashboard' },
+     { name: 'Inventory & Supply Chain', icon: <MdDashboard />, path: '/inventory-supply-dashboard' }
   ];
 
   const toggleMenu = (menuName) => {
