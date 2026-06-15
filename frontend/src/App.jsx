@@ -25,7 +25,11 @@ import OEMReadinessManagement from './Pages/DeliveryPerformace/oemReadiness';
 import DeliveryPerformanceDashboard from './Pages/DeliveryPerformace/deliveryPerformaceDashboard';
 import QualityControlDashboard from './Pages/Quality/QualityControlDashboard';
 import InventorySupplyChainDashboard from './Pages/Inventory&Supply/Dashboard';
-
+import GSTFilingForm from './Pages/Compliance/GSTFilingCompliance';
+import StatutoryFilingTracker from './Pages/Compliance/PFfillingForm';
+import ESIFilingsForm from './Pages/Compliance/ESIfilling';
+import LicensesEnvironment from './Pages/Compliance/TdsForms';
+import CustomerMasterForm from './Pages/Supplier/customerMaster';
 
 const FinanceEntryPage = () => {
   const navigate = useNavigate();
@@ -213,11 +217,66 @@ const App = () => {
           /> 
 
            <Route
+            path="/pf-filing-form"
+            element={
+              <ProtectedRoute>
+                <Layout title="PF Filing">
+                  <StatutoryFilingTracker />
+                </Layout>
+              </ProtectedRoute>
+            }
+          /> 
+
+          <Route
+            path="/gst-filing-form"
+            element={
+              <ProtectedRoute>
+                <Layout title="GST Filing">
+                  <GSTFilingForm />
+                </Layout>
+              </ProtectedRoute>
+            }
+          /> 
+
+          <Route
+            path="/tds-filing-form"
+            element={
+              <ProtectedRoute>
+                <Layout title="TDS Filing">
+                  <LicensesEnvironment />
+                </Layout>
+              </ProtectedRoute>
+            }
+          /> 
+
+          <Route
             path="/inventory-supply-dashboard"
             element={
               <ProtectedRoute>
                 <Layout title="Inventory Supply">
                   <InventorySupplyChainDashboard />
+                </Layout>
+              </ProtectedRoute>
+            }
+          /> 
+
+          <Route
+            path="/esi-filing-form"
+            element={
+              <ProtectedRoute>
+                <Layout title="ESI Filing">
+                  <ESIFilingsForm/>
+                </Layout>
+              </ProtectedRoute>
+            }
+          /> 
+
+          <Route
+            path="/customer-master"
+            element={
+              <ProtectedRoute>
+                <Layout title="Customer Master">
+                  <CustomerMasterForm/>
                 </Layout>
               </ProtectedRoute>
             }

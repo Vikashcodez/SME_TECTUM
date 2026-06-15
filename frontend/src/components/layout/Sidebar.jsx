@@ -13,6 +13,7 @@ const Sidebar = ({ isOpen, onClose }) => {
     { name: 'Dashboard', icon: <MdOutlineSpaceDashboard />, path: '/user-dashboard' },
     { name: 'Business Profile', icon: <IoMdDocument />, path: '/data-entry/business-profile' },
     { name: 'Finance', icon: <TbReportAnalytics />, path: '/FinacleReport' },
+    { name: 'Customer Master', icon: <FaShop />, path: '/customer-master' },
     { name: 'Supplier', icon: <FaShop />, path: '/supplier-dashboard' },
     {
       name: 'Operations',
@@ -35,7 +36,18 @@ const Sidebar = ({ isOpen, onClose }) => {
       ]
     },
     { name: 'Quality Control', icon: <MdDashboard />, path: '/quality-control-dashboard' },
-     { name: 'Inventory & Supply Chain', icon: <MdDashboard />, path: '/inventory-supply-dashboard' }
+     { name: 'Inventory & Supply Chain', icon: <MdDashboard />, path: '/inventory-supply-dashboard' },
+     {
+      name: 'Compliance',
+      icon: <MdDashboard />,
+      submenu: [
+        { name: 'GST Filing', icon: <MdDashboard />, path: '/gst-filing-form' },
+        { name: 'PF Filing', icon: <MdDashboard />, path: '/pf-filing-form' },
+        { name: 'ESI Filing', icon: <MdDashboard />, path: '/esi-filing-form' },
+        { name: 'TDS Filing', icon: <MdDashboard />, path: '/tds-filing-form' }
+        
+      ]
+    },
   ];
 
   const toggleMenu = (menuName) => {
