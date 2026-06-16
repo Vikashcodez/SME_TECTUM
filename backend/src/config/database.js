@@ -65,6 +65,45 @@ export const createTables = async () => {
             )
         `);
 
+        //customer table
+await pool.query(`
+CREATE TABLE IF NOT EXISTS customers (
+    customer_id SERIAL PRIMARY KEY,
+    first_name VARCHAR(100) NOT NULL,
+    last_name VARCHAR(100) NOT NULL,
+    email VARCHAR(150) UNIQUE NOT NULL,
+    phone VARCHAR(20),
+    address_line1 VARCHAR(255),
+    address_line2 VARCHAR(255),
+    city VARCHAR(100),
+    state VARCHAR(100),
+    country VARCHAR(100),
+    postal_code VARCHAR(20),
+    pan_number VARCHAR(50) NOT NULL,
+    gstin_number VARCHAR(20),
+    customer_type VARCHAR(50) CHECK (customer_type IN ('individual', 'company')) NOT NULL,
+    is_active BOOLEAN DEFAULT TRUE,
+    password VARCHAR(255) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+`);
+
+await pool.query(`
+    CREATE TABLE IF NOT EXISTS customer_company_details (
+        detail_id SERIAL PRIMARY KEY,
+        customer_id INTEGER NOT NULL REFERENCES customers(customer_id) ON DELETE CASCADE,
+        company_name VARCHAR(255),
+        industry VARCHAR(100),
+        pan_number VARCHAR(50),
+        gstin_number VARCHAR(20),
+        address TEXT,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+`);
+
+
         //financials table (monthly financial data for each company)
 
         await pool.query(`
@@ -232,12 +271,15 @@ await pool.query(`
 CREATE TABLE IF NOT EXISTS gst_b2b_sales (
     b2b_sale_id SERIAL PRIMARY KEY,
     financial_id INTEGER NOT NULL REFERENCES financials(financial_id) ON DELETE CASCADE,
+    customer_id INTEGER NOT NULL REFERENCES customers(customer_id) ON DELETE CASCADE,
 
     invoice_no VARCHAR(100) NOT NULL,
     invoice_date DATE NOT NULL,
 
-    gstin_no VARCHAR(20),
-    party_name VARCHAR(255),
+    amount NUMERIC(15,2) DEFAULT 0,
+    outstanding_amount NUMERIC(15,2) DEFAULT 0,
+    outstanding_days INTEGER DEFAULT 0,
+    credit_period_days INTEGER DEFAULT 0,
 
     taxable_value NUMERIC(15,2) DEFAULT 0,
 
@@ -263,11 +305,17 @@ CREATE TABLE IF NOT EXISTS gst_b2b_sales (
 await pool.query(`
 CREATE TABLE IF NOT EXISTS gst_b2c_inter_state_sales (
     inter_state_sale_id SERIAL PRIMARY KEY,
+    customer_id INTEGER NOT NULL REFERENCES customers(customer_id) ON DELETE CASCADE,
 
     financial_id INTEGER NOT NULL REFERENCES financials(financial_id) ON DELETE CASCADE,
 
     invoice_no VARCHAR(100),
     invoice_date DATE,
+
+    amount NUMERIC(15,2) DEFAULT 0,
+    outstanding_amount NUMERIC(15,2) DEFAULT 0,
+    outstanding_days INTEGER DEFAULT 0,
+    credit_period_days INTEGER DEFAULT 0,
 
     place_of_supply VARCHAR(255),
 
@@ -284,10 +332,15 @@ CREATE TABLE IF NOT EXISTS gst_b2c_inter_state_sales (
 await pool.query(`
 CREATE TABLE IF NOT EXISTS gst_b2c_intra_state_sales (
     intra_state_sale_id SERIAL PRIMARY KEY,
-
+    customer_id INTEGER NOT NULL REFERENCES customers(customer_id) ON DELETE CASCADE,
     financial_id INTEGER NOT NULL REFERENCES financials(financial_id) ON DELETE CASCADE,
 
     place_of_supply VARCHAR(255),
+
+    amount NUMERIC(15,2) DEFAULT 0,
+    outstanding_amount NUMERIC(15,2) DEFAULT 0,
+    outstanding_days INTEGER DEFAULT 0,
+    credit_period_days INTEGER DEFAULT 0,
 
     taxable_value NUMERIC(15,2) DEFAULT 0,
 
@@ -306,9 +359,15 @@ CREATE TABLE IF NOT EXISTS gst_exports (
     export_id SERIAL PRIMARY KEY,
 
     financial_id INTEGER NOT NULL REFERENCES financials(financial_id) ON DELETE CASCADE,
+    customer_id INTEGER NOT NULL REFERENCES customers(customer_id) ON DELETE CASCADE,
 
     invoice_no VARCHAR(100),
     invoice_date DATE,
+
+    amount NUMERIC(15,2) DEFAULT 0,
+    outstanding_amount NUMERIC(15,2) DEFAULT 0,
+    outstanding_days INTEGER DEFAULT 0,
+    credit_period_days INTEGER DEFAULT 0,
 
     export_value NUMERIC(15,2) DEFAULT 0,
     igst NUMERIC(15,2) DEFAULT 0,
@@ -366,12 +425,13 @@ CREATE TABLE IF NOT EXISTS gst_credit_debit_notes (
 await pool.query(`
 CREATE TABLE IF NOT EXISTS gst_advances_received (
     advance_id SERIAL PRIMARY KEY,
+    customer_id INTEGER NOT NULL REFERENCES customers(customer_id) ON DELETE CASCADE,
 
     financial_id INTEGER NOT NULL
     REFERENCES financials(financial_id)
     ON DELETE CASCADE,
 
-    place_of_supply VARCHAR(255),
+    notes TEXT,
 
     gross_advance_received NUMERIC(15,2) DEFAULT 0,
 
@@ -727,43 +787,6 @@ await pool.query(`
 // `);
 
 
-//customer table
-await pool.query(`
-CREATE TABLE IF NOT EXISTS customers (
-    customer_id SERIAL PRIMARY KEY,
-    first_name VARCHAR(100) NOT NULL,
-    last_name VARCHAR(100) NOT NULL,
-    email VARCHAR(150) UNIQUE NOT NULL,
-    phone VARCHAR(20),
-    address_line1 VARCHAR(255),
-    address_line2 VARCHAR(255),
-    city VARCHAR(100),
-    state VARCHAR(100),
-    country VARCHAR(100),
-    postal_code VARCHAR(20),
-    pan_number VARCHAR(50) NOT NULL,
-    gstin_number VARCHAR(20),
-    customer_type VARCHAR(50) CHECK (customer_type IN ('individual', 'company')) NOT NULL,
-    is_active BOOLEAN DEFAULT TRUE,
-    password VARCHAR(255) NOT NULL,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-`);
-
-await pool.query(`
-    CREATE TABLE IF NOT EXISTS customer_company_details (
-        detail_id SERIAL PRIMARY KEY,
-        customer_id INTEGER NOT NULL REFERENCES customers(customer_id) ON DELETE CASCADE,
-        company_name VARCHAR(255),
-        industry VARCHAR(100),
-        pan_number VARCHAR(50),
-        gstin_number VARCHAR(20),
-        address TEXT,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-    );
-`);
 
 
 
