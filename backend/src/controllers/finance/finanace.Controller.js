@@ -1,5 +1,5 @@
 // financials.controller.js
-import pool from '../../config/database.js'; 
+import pool from '../../config/database.js';
 
 // Helper function to handle database errors
 const handleDatabaseError = (error, res, message = 'Database error occurred') => {
@@ -32,7 +32,6 @@ export const createFinancial = async (req, res) => {
   try {
     const financialData = req.body;
     
-    // Validate required fields
     const validation = validateFinancialData(financialData);
     if (!validation.isValid) {
       return res.status(400).json({ 
@@ -42,14 +41,13 @@ export const createFinancial = async (req, res) => {
     }
     
     client = await pool.connect();
-    
-    // Start transaction
     await client.query('BEGIN');
     
     const query = `
       INSERT INTO financials (
         company_id, fiscal_year, month, status,
-        revenue, expenses, cash_balance,
+        revenue, expenses, b2b_sales, b2c_sales,
+        cash_balance,
         total_gst_liability, input_tax_credit, monthly_gst_tax_paid,
         recv_not_due, recv_less_30, recv_30_60, recv_60_90, recv_90_180, recv_above_180,
         pay_not_due, pay_less_30, pay_30_60, pay_60_90, pay_90_180, pay_above_180,
@@ -74,7 +72,9 @@ export const createFinancial = async (req, res) => {
     const values = [
       financialData.company_id, financialData.fiscal_year, financialData.month, 
       financialData.status || 'Draft',
-      financialData.revenue || 0, financialData.expenses || 0, financialData.cash_balance || 0,
+      financialData.revenue || 0, financialData.expenses || 0, 
+      financialData.b2b_sales || 0, financialData.b2c_sales || 0,
+      financialData.cash_balance || 0,
       financialData.total_gst_liability || 0, financialData.input_tax_credit || 0, 
       financialData.monthly_gst_tax_paid || 0,
       financialData.recv_not_due || 0, financialData.recv_less_30 || 0, 
@@ -107,74 +107,84 @@ export const createFinancial = async (req, res) => {
     const result = await client.query(query, values);
     const financialId = result.rows[0].financial_id;
     
-    // ==============================================
-    // INSERT GST DATA AFTER FINANCIAL ENTRY
-    // ==============================================
-    
-    // 1. GST B2B SALES
+    // GST B2B SALES
     if (financialData.gst_b2b_sales && financialData.gst_b2b_sales.length > 0) {
       for (const sale of financialData.gst_b2b_sales) {
         await client.query(`
           INSERT INTO gst_b2b_sales (
-            financial_id, invoice_no, invoice_date, gstin_no, party_name,
-            taxable_value, igst, cgst, sgst, cess, gst_tax_rate,
-            category, product_service, hsn_sac_code
-          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+            financial_id, customer_id, invoice_no, invoice_date,
+            amount, outstanding_amount, outstanding_days, credit_period_days,
+            taxable_value, igst, cgst, sgst, cess,
+            gst_tax_rate, category, product_service, hsn_sac_code
+          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
         `, [
-          financialId, sale.invoice_no, sale.invoice_date, sale.gstin_no, sale.party_name,
-          sale.taxable_value || 0, sale.igst || 0, sale.cgst || 0, sale.sgst || 0,
-          sale.cess || 0, sale.gst_tax_rate, sale.category, sale.product_service,
+          financialId, sale.customer_id, sale.invoice_no, sale.invoice_date,
+          sale.amount || 0, sale.outstanding_amount || 0, 
+          sale.outstanding_days || 0, sale.credit_period_days || 0,
+          sale.taxable_value || 0, sale.igst || 0, sale.cgst || 0, 
+          sale.sgst || 0, sale.cess || 0,
+          sale.gst_tax_rate, sale.category, sale.product_service,
           sale.hsn_sac_code
         ]);
       }
     }
     
-    // 2. GST B2C INTER STATE SALES
+    // GST B2C INTER STATE SALES
     if (financialData.gst_b2c_inter_state_sales && financialData.gst_b2c_inter_state_sales.length > 0) {
       for (const sale of financialData.gst_b2c_inter_state_sales) {
         await client.query(`
           INSERT INTO gst_b2c_inter_state_sales (
-            financial_id, invoice_no, invoice_date, place_of_supply,
-            taxable_value, igst
-          ) VALUES ($1, $2, $3, $4, $5, $6)
+            financial_id, customer_id, invoice_no, invoice_date,
+            amount, outstanding_amount, outstanding_days, credit_period_days,
+            place_of_supply, taxable_value, igst
+          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
         `, [
-          financialId, sale.invoice_no, sale.invoice_date, sale.place_of_supply,
-          sale.taxable_value || 0, sale.igst || 0
+          financialId, sale.customer_id, sale.invoice_no, sale.invoice_date,
+          sale.amount || 0, sale.outstanding_amount || 0,
+          sale.outstanding_days || 0, sale.credit_period_days || 0,
+          sale.place_of_supply, sale.taxable_value || 0, sale.igst || 0
         ]);
       }
     }
     
-    // 3. GST B2C INTRA STATE SALES
+    // GST B2C INTRA STATE SALES
     if (financialData.gst_b2c_intra_state_sales && financialData.gst_b2c_intra_state_sales.length > 0) {
       for (const sale of financialData.gst_b2c_intra_state_sales) {
         await client.query(`
           INSERT INTO gst_b2c_intra_state_sales (
-            financial_id, place_of_supply, taxable_value, cgst, sgst
-          ) VALUES ($1, $2, $3, $4, $5)
+            financial_id, customer_id, place_of_supply,
+            amount, outstanding_amount, outstanding_days, credit_period_days,
+            taxable_value, cgst, sgst
+          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
         `, [
-          financialId, sale.place_of_supply, sale.taxable_value || 0,
-          sale.cgst || 0, sale.sgst || 0
+          financialId, sale.customer_id, sale.place_of_supply,
+          sale.amount || 0, sale.outstanding_amount || 0,
+          sale.outstanding_days || 0, sale.credit_period_days || 0,
+          sale.taxable_value || 0, sale.cgst || 0, sale.sgst || 0
         ]);
       }
     }
     
-    // 4. GST EXPORT SALES
+    // GST EXPORT SALES
     if (financialData.gst_exports && financialData.gst_exports.length > 0) {
       for (const exportSale of financialData.gst_exports) {
         await client.query(`
           INSERT INTO gst_exports (
-            financial_id, invoice_no, invoice_date, export_value,
-            igst, port_code, shipping_bill
-          ) VALUES ($1, $2, $3, $4, $5, $6, $7)
+            financial_id, customer_id, invoice_no, invoice_date,
+            amount, outstanding_amount, outstanding_days, credit_period_days,
+            export_value, igst, port_code, shipping_bill
+          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
         `, [
-          financialId, exportSale.invoice_no, exportSale.invoice_date,
+          financialId, exportSale.customer_id, exportSale.invoice_no, exportSale.invoice_date,
+          exportSale.amount || 0, exportSale.outstanding_amount || 0,
+          exportSale.outstanding_days || 0, exportSale.credit_period_days || 0,
           exportSale.export_value || 0, exportSale.igst || 0,
           exportSale.port_code, exportSale.shipping_bill
         ]);
       }
     }
     
-    // 5. NIL RATED / EXEMPT SALES
+    // NIL RATED / EXEMPT SALES
     if (financialData.gst_nil_exempt_sales) {
       await client.query(`
         INSERT INTO gst_nil_exempt_sales (
@@ -187,7 +197,7 @@ export const createFinancial = async (req, res) => {
       ]);
     }
     
-    // 6. CREDIT / DEBIT NOTES
+    // CREDIT / DEBIT NOTES
     if (financialData.gst_credit_debit_notes && financialData.gst_credit_debit_notes.length > 0) {
       for (const note of financialData.gst_credit_debit_notes) {
         await client.query(`
@@ -201,21 +211,21 @@ export const createFinancial = async (req, res) => {
       }
     }
     
-    // 7. ADVANCES RECEIVED
+    // ADVANCES RECEIVED
     if (financialData.gst_advances_received && financialData.gst_advances_received.length > 0) {
       for (const advance of financialData.gst_advances_received) {
         await client.query(`
           INSERT INTO gst_advances_received (
-            financial_id, place_of_supply, gross_advance_received
-          ) VALUES ($1, $2, $3)
+            financial_id, customer_id, notes, gross_advance_received
+          ) VALUES ($1, $2, $3, $4)
         `, [
-          financialId, advance.place_of_supply,
+          financialId, advance.customer_id, advance.notes,
           advance.gross_advance_received || 0
         ]);
       }
     }
     
-    // 8. HSN WISE SUMMARY
+    // HSN WISE SUMMARY
     if (financialData.gst_hsn_summary && financialData.gst_hsn_summary.length > 0) {
       for (const hsn of financialData.gst_hsn_summary) {
         await client.query(`
@@ -231,7 +241,7 @@ export const createFinancial = async (req, res) => {
       }
     }
     
-    // 9. DOCUMENTS ISSUED
+    // DOCUMENTS ISSUED
     if (financialData.gst_documents_issued) {
       await client.query(`
         INSERT INTO gst_documents_issued (
@@ -244,7 +254,6 @@ export const createFinancial = async (req, res) => {
       ]);
     }
     
-    // Commit transaction
     await client.query('COMMIT');
     
     res.status(201).json({
@@ -261,7 +270,7 @@ export const createFinancial = async (req, res) => {
   }
 };
 
-// Get all financial records with pagination and filtering
+// Get all financial records
 export const getAllFinancials = async (req, res) => {
   try {
     const {
@@ -311,12 +320,10 @@ export const getAllFinancials = async (req, res) => {
       query += ' AND ' + conditions.join(' AND ');
     }
     
-    // Get total count
     const countQuery = `SELECT COUNT(*) as total FROM financials f WHERE 1=1 ${conditions.length > 0 ? 'AND ' + conditions.join(' AND ') : ''}`;
     const countResult = await pool.query(countQuery, values);
     const total = parseInt(countResult.rows[0].total);
     
-    // Get paginated results
     query += ` ORDER BY ${sort_by} ${sort_order} LIMIT $${paramIndex++} OFFSET $${paramIndex++}`;
     values.push(limit, offset);
     
@@ -362,9 +369,35 @@ export const getFinancialById = async (req, res) => {
       });
     }
     
+    const financial = result.rows[0];
+    
+    const [b2bSales, b2cInterState, b2cIntraState, exports, nilExempt, 
+           creditDebitNotes, advances, hsnSummary, documentsIssued] = await Promise.all([
+      pool.query('SELECT * FROM gst_b2b_sales WHERE financial_id = $1', [id]),
+      pool.query('SELECT * FROM gst_b2c_inter_state_sales WHERE financial_id = $1', [id]),
+      pool.query('SELECT * FROM gst_b2c_intra_state_sales WHERE financial_id = $1', [id]),
+      pool.query('SELECT * FROM gst_exports WHERE financial_id = $1', [id]),
+      pool.query('SELECT * FROM gst_nil_exempt_sales WHERE financial_id = $1', [id]),
+      pool.query('SELECT * FROM gst_credit_debit_notes WHERE financial_id = $1', [id]),
+      pool.query('SELECT * FROM gst_advances_received WHERE financial_id = $1', [id]),
+      pool.query('SELECT * FROM gst_hsn_summary WHERE financial_id = $1', [id]),
+      pool.query('SELECT * FROM gst_documents_issued WHERE financial_id = $1', [id])
+    ]);
+    
     res.status(200).json({
       success: true,
-      data: result.rows[0]
+      data: {
+        ...financial,
+        gst_b2b_sales: b2bSales.rows,
+        gst_b2c_inter_state_sales: b2cInterState.rows,
+        gst_b2c_intra_state_sales: b2cIntraState.rows,
+        gst_exports: exports.rows,
+        gst_nil_exempt_sales: nilExempt.rows[0] || null,
+        gst_credit_debit_notes: creditDebitNotes.rows,
+        gst_advances_received: advances.rows,
+        gst_hsn_summary: hsnSummary.rows,
+        gst_documents_issued: documentsIssued.rows[0] || null
+      }
     });
   } catch (error) {
     handleDatabaseError(error, res, 'Error fetching financial record');
@@ -380,7 +413,6 @@ export const updateFinancial = async (req, res) => {
     
     client = await pool.connect();
     
-    // Check if record exists
     const checkQuery = 'SELECT financial_id FROM financials WHERE financial_id = $1';
     const checkResult = await client.query(checkQuery, [id]);
     
@@ -391,13 +423,12 @@ export const updateFinancial = async (req, res) => {
       });
     }
     
-    // Start transaction
     await client.query('BEGIN');
     
-    // Dynamically build update query
     const allowedFields = [
       'company_id', 'fiscal_year', 'month', 'status',
-      'revenue', 'expenses', 'cash_balance', 'total_gst_liability',
+      'revenue', 'expenses', 'b2b_sales', 'b2c_sales',
+      'cash_balance', 'total_gst_liability',
       'input_tax_credit', 'monthly_gst_tax_paid', 'recv_not_due',
       'recv_less_30', 'recv_30_60', 'recv_60_90', 'recv_90_180',
       'recv_above_180', 'pay_not_due', 'pay_less_30', 'pay_30_60',
@@ -414,7 +445,7 @@ export const updateFinancial = async (req, res) => {
       'share_capital_issued', 'bank_loan_repaid', 'debentures_redeemed',
       'dividends_paid', 'cash_at_beginning', 'cash_at_end',
       'avg_monthly_inflows', 'avg_monthly_outflows',
-      'months_with_cash_shortage', 'updated_at'
+      'months_with_cash_shortage'
     ];
     
     const updates = [];
@@ -435,10 +466,9 @@ export const updateFinancial = async (req, res) => {
       });
     }
     
-    // Add updated_at timestamp
     updates.push(`updated_at = CURRENT_TIMESTAMP`);
-    
     values.push(id);
+    
     const query = `
       UPDATE financials 
       SET ${updates.join(', ')}
@@ -447,6 +477,158 @@ export const updateFinancial = async (req, res) => {
     `;
     
     const result = await client.query(query, values);
+    
+    // Update GST data (delete and re-insert)
+    if (financialData.gst_b2b_sales !== undefined) {
+      await client.query('DELETE FROM gst_b2b_sales WHERE financial_id = $1', [id]);
+      for (const sale of financialData.gst_b2b_sales || []) {
+        await client.query(`
+          INSERT INTO gst_b2b_sales (
+            financial_id, customer_id, invoice_no, invoice_date,
+            amount, outstanding_amount, outstanding_days, credit_period_days,
+            taxable_value, igst, cgst, sgst, cess,
+            gst_tax_rate, category, product_service, hsn_sac_code
+          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+        `, [
+          id, sale.customer_id, sale.invoice_no, sale.invoice_date,
+          sale.amount || 0, sale.outstanding_amount || 0,
+          sale.outstanding_days || 0, sale.credit_period_days || 0,
+          sale.taxable_value || 0, sale.igst || 0, sale.cgst || 0,
+          sale.sgst || 0, sale.cess || 0,
+          sale.gst_tax_rate, sale.category, sale.product_service,
+          sale.hsn_sac_code
+        ]);
+      }
+    }
+    
+    if (financialData.gst_b2c_inter_state_sales !== undefined) {
+      await client.query('DELETE FROM gst_b2c_inter_state_sales WHERE financial_id = $1', [id]);
+      for (const sale of financialData.gst_b2c_inter_state_sales || []) {
+        await client.query(`
+          INSERT INTO gst_b2c_inter_state_sales (
+            financial_id, customer_id, invoice_no, invoice_date,
+            amount, outstanding_amount, outstanding_days, credit_period_days,
+            place_of_supply, taxable_value, igst
+          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+        `, [
+          id, sale.customer_id, sale.invoice_no, sale.invoice_date,
+          sale.amount || 0, sale.outstanding_amount || 0,
+          sale.outstanding_days || 0, sale.credit_period_days || 0,
+          sale.place_of_supply, sale.taxable_value || 0, sale.igst || 0
+        ]);
+      }
+    }
+    
+    if (financialData.gst_b2c_intra_state_sales !== undefined) {
+      await client.query('DELETE FROM gst_b2c_intra_state_sales WHERE financial_id = $1', [id]);
+      for (const sale of financialData.gst_b2c_intra_state_sales || []) {
+        await client.query(`
+          INSERT INTO gst_b2c_intra_state_sales (
+            financial_id, customer_id, place_of_supply,
+            amount, outstanding_amount, outstanding_days, credit_period_days,
+            taxable_value, cgst, sgst
+          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+        `, [
+          id, sale.customer_id, sale.place_of_supply,
+          sale.amount || 0, sale.outstanding_amount || 0,
+          sale.outstanding_days || 0, sale.credit_period_days || 0,
+          sale.taxable_value || 0, sale.cgst || 0, sale.sgst || 0
+        ]);
+      }
+    }
+    
+    if (financialData.gst_exports !== undefined) {
+      await client.query('DELETE FROM gst_exports WHERE financial_id = $1', [id]);
+      for (const exportSale of financialData.gst_exports || []) {
+        await client.query(`
+          INSERT INTO gst_exports (
+            financial_id, customer_id, invoice_no, invoice_date,
+            amount, outstanding_amount, outstanding_days, credit_period_days,
+            export_value, igst, port_code, shipping_bill
+          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+        `, [
+          id, exportSale.customer_id, exportSale.invoice_no, exportSale.invoice_date,
+          exportSale.amount || 0, exportSale.outstanding_amount || 0,
+          exportSale.outstanding_days || 0, exportSale.credit_period_days || 0,
+          exportSale.export_value || 0, exportSale.igst || 0,
+          exportSale.port_code, exportSale.shipping_bill
+        ]);
+      }
+    }
+    
+    if (financialData.gst_nil_exempt_sales !== undefined) {
+      await client.query('DELETE FROM gst_nil_exempt_sales WHERE financial_id = $1', [id]);
+      if (financialData.gst_nil_exempt_sales) {
+        await client.query(`
+          INSERT INTO gst_nil_exempt_sales (
+            financial_id, inter_state_sales, intra_state_sales
+          ) VALUES ($1, $2, $3)
+        `, [
+          id,
+          financialData.gst_nil_exempt_sales.inter_state_sales || 0,
+          financialData.gst_nil_exempt_sales.intra_state_sales || 0
+        ]);
+      }
+    }
+    
+    if (financialData.gst_credit_debit_notes !== undefined) {
+      await client.query('DELETE FROM gst_credit_debit_notes WHERE financial_id = $1', [id]);
+      for (const note of financialData.gst_credit_debit_notes || []) {
+        await client.query(`
+          INSERT INTO gst_credit_debit_notes (
+            financial_id, gstin_no, note_no, note_date, note_value
+          ) VALUES ($1, $2, $3, $4, $5)
+        `, [
+          id, note.gstin_no, note.note_no, note.note_date,
+          note.note_value || 0
+        ]);
+      }
+    }
+    
+    if (financialData.gst_advances_received !== undefined) {
+      await client.query('DELETE FROM gst_advances_received WHERE financial_id = $1', [id]);
+      for (const advance of financialData.gst_advances_received || []) {
+        await client.query(`
+          INSERT INTO gst_advances_received (
+            financial_id, customer_id, notes, gross_advance_received
+          ) VALUES ($1, $2, $3, $4)
+        `, [
+          id, advance.customer_id, advance.notes,
+          advance.gross_advance_received || 0
+        ]);
+      }
+    }
+    
+    if (financialData.gst_hsn_summary !== undefined) {
+      await client.query('DELETE FROM gst_hsn_summary WHERE financial_id = $1', [id]);
+      for (const hsn of financialData.gst_hsn_summary || []) {
+        await client.query(`
+          INSERT INTO gst_hsn_summary (
+            financial_id, hsn_code, total_qty, total_taxable_value,
+            rate, igst, cgst, sgst
+          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        `, [
+          id, hsn.hsn_code, hsn.total_qty || 0,
+          hsn.total_taxable_value || 0, hsn.rate,
+          hsn.igst || 0, hsn.cgst || 0, hsn.sgst || 0
+        ]);
+      }
+    }
+    
+    if (financialData.gst_documents_issued !== undefined) {
+      await client.query('DELETE FROM gst_documents_issued WHERE financial_id = $1', [id]);
+      if (financialData.gst_documents_issued) {
+        await client.query(`
+          INSERT INTO gst_documents_issued (
+            financial_id, total_invoices_issued, invoices_cancelled
+          ) VALUES ($1, $2, $3)
+        `, [
+          id,
+          financialData.gst_documents_issued.total_invoices_issued || 0,
+          financialData.gst_documents_issued.invoices_cancelled || 0
+        ]);
+      }
+    }
     
     await client.query('COMMIT');
     
@@ -470,11 +652,8 @@ export const deleteFinancial = async (req, res) => {
     const { id } = req.params;
     
     client = await pool.connect();
-    
-    // Start transaction
     await client.query('BEGIN');
     
-    // Check if record exists
     const checkQuery = 'SELECT financial_id FROM financials WHERE financial_id = $1';
     const checkResult = await client.query(checkQuery, [id]);
     
@@ -485,10 +664,7 @@ export const deleteFinancial = async (req, res) => {
       });
     }
     
-    // Delete the record
-    const deleteQuery = 'DELETE FROM financials WHERE financial_id = $1 RETURNING financial_id';
-    const result = await client.query(deleteQuery, [id]);
-    
+    await client.query('DELETE FROM financials WHERE financial_id = $1 RETURNING financial_id', [id]);
     await client.query('COMMIT');
     
     res.status(200).json({
@@ -562,6 +738,7 @@ export const getFinancialSummary = async (req, res) => {
     
     let query = `
       SELECT 
+        COUNT(*) as total_months,
         SUM(revenue) as total_revenue,
         SUM(expenses) as total_expenses,
         SUM(net_profit) as total_net_profit,
@@ -569,7 +746,9 @@ export const getFinancialSummary = async (req, res) => {
         AVG(debt_to_equity_ratio) as avg_debt_to_equity,
         SUM(total_accounts_receivable) as total_receivables,
         SUM(total_accounts_payable) as total_payables,
-        AVG(cash_reserve_months) as avg_cash_reserve_months
+        AVG(cash_reserve_months) as avg_cash_reserve_months,
+        AVG(itc_utilization_ratio) as avg_itc_utilization,
+        AVG(tax_to_revenue_ratio) as avg_tax_to_revenue
       FROM financials
       WHERE company_id = $1
     `;
@@ -622,5 +801,42 @@ export const bulkDeleteFinancials = async (req, res) => {
     handleDatabaseError(error, res, 'Error deleting financial records');
   } finally {
     if (client) client.release();
+  }
+};
+
+// Get GST data for a specific financial record
+export const getGSTDataByFinancialId = async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    const [b2bSales, b2cInterState, b2cIntraState, exports, nilExempt, 
+           creditDebitNotes, advances, hsnSummary, documentsIssued] = await Promise.all([
+      pool.query('SELECT * FROM gst_b2b_sales WHERE financial_id = $1', [id]),
+      pool.query('SELECT * FROM gst_b2c_inter_state_sales WHERE financial_id = $1', [id]),
+      pool.query('SELECT * FROM gst_b2c_intra_state_sales WHERE financial_id = $1', [id]),
+      pool.query('SELECT * FROM gst_exports WHERE financial_id = $1', [id]),
+      pool.query('SELECT * FROM gst_nil_exempt_sales WHERE financial_id = $1', [id]),
+      pool.query('SELECT * FROM gst_credit_debit_notes WHERE financial_id = $1', [id]),
+      pool.query('SELECT * FROM gst_advances_received WHERE financial_id = $1', [id]),
+      pool.query('SELECT * FROM gst_hsn_summary WHERE financial_id = $1', [id]),
+      pool.query('SELECT * FROM gst_documents_issued WHERE financial_id = $1', [id])
+    ]);
+    
+    res.status(200).json({
+      success: true,
+      data: {
+        gst_b2b_sales: b2bSales.rows,
+        gst_b2c_inter_state_sales: b2cInterState.rows,
+        gst_b2c_intra_state_sales: b2cIntraState.rows,
+        gst_exports: exports.rows,
+        gst_nil_exempt_sales: nilExempt.rows[0] || null,
+        gst_credit_debit_notes: creditDebitNotes.rows,
+        gst_advances_received: advances.rows,
+        gst_hsn_summary: hsnSummary.rows,
+        gst_documents_issued: documentsIssued.rows[0] || null
+      }
+    });
+  } catch (error) {
+    handleDatabaseError(error, res, 'Error fetching GST data');
   }
 };
