@@ -727,6 +727,46 @@ await pool.query(`
 // `);
 
 
+//customer table
+await pool.query(`
+CREATE TABLE IF NOT EXISTS customers (
+    customer_id SERIAL PRIMARY KEY,
+    first_name VARCHAR(100) NOT NULL,
+    last_name VARCHAR(100) NOT NULL,
+    email VARCHAR(150) UNIQUE NOT NULL,
+    phone VARCHAR(20),
+    address_line1 VARCHAR(255),
+    address_line2 VARCHAR(255),
+    city VARCHAR(100),
+    state VARCHAR(100),
+    country VARCHAR(100),
+    postal_code VARCHAR(20),
+    pan_number VARCHAR(50) NOT NULL,
+    gstin_number VARCHAR(20),
+    customer_type VARCHAR(50) CHECK (customer_type IN ('individual', 'company')) NOT NULL,
+    is_active BOOLEAN DEFAULT TRUE,
+    password VARCHAR(255) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+`);
+
+await pool.query(`
+    CREATE TABLE IF NOT EXISTS customer_company_details (
+        detail_id SERIAL PRIMARY KEY,
+        customer_id INTEGER NOT NULL REFERENCES customers(customer_id) ON DELETE CASCADE,
+        company_name VARCHAR(255),
+        industry VARCHAR(100),
+        pan_number VARCHAR(50),
+        gstin_number VARCHAR(20),
+        address TEXT,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+`);
+
+
+
 
         await pool.query(`
             ALTER TABLE company
