@@ -17,7 +17,9 @@ import {
   AlertCircle,
   Users,
   FileText,
-  Building
+  Building,
+  Key,
+  RefreshCw
 } from 'lucide-react';
 import { AuthContext } from '../../context/AuthContext';
 
@@ -25,8 +27,6 @@ const BaseUrl = 'http://localhost:5000/api';
 
 const CustomerMasterForm = () => {
   const { user } = useContext(AuthContext);
-  const companyId = user?.company_id ?? user?.companyId ?? null;
-  const createdBy = user?.id ?? user?.user_id ?? null;
 
   const [loading, setLoading] = useState(false);
   const [customers, setCustomers] = useState([]);
@@ -35,51 +35,45 @@ const CustomerMasterForm = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [showBulkModal, setShowBulkModal] = useState(false);
   const [bulkData, setBulkData] = useState('');
+  const [showPasswordReset, setShowPasswordReset] = useState(false);
+  const [selectedCustomerId, setSelectedCustomerId] = useState(null);
   
-  // Form state
+  // Form state - Updated to match backend controller
   const [formData, setFormData] = useState({
     customer_id: null,
-    company_id: companyId,
     first_name: '',
     last_name: '',
     email: '',
     phone: '',
-    alternate_phone: '',
     address_line1: '',
     address_line2: '',
     city: '',
     state: '',
-    pincode: '',
     country: 'India',
+    postal_code: '',
     pan_number: '',
-    gst_number: '',
-    customer_type: 'individual', // individual, business, government
-    credit_limit: 0,
-    payment_terms: 30, // days
-    status: 'active',
-    notes: '',
-    created_by: createdBy
+    gstin_number: '',
+    customer_type: 'individual', // individual or company
+    is_active: true,
+    // Company specific fields (only for company type)
+    company_name: '',
+    industry: '',
+    company_address: ''
   });
 
   // Validation errors
   const [errors, setErrors] = useState({});
 
-  useEffect(() => {
-    setFormData(prev => ({
-      ...prev,
-      company_id: companyId,
-      created_by: createdBy
-    }));
-  }, [companyId, createdBy]);
-
   // Fetch customers
   const fetchCustomers = async () => {
     setLoading(true);
     try {
-      const response = await fetch(`${BaseUrl}/customers?company_id=${companyId}`);
+      const response = await fetch(`${BaseUrl}/customers`);
       const data = await response.json();
       if (data.success) {
         setCustomers(data.data);
+      } else {
+        console.error('Failed to fetch customers:', data.error);
       }
     } catch (error) {
       console.error('Error fetching customers:', error);
@@ -89,41 +83,48 @@ const CustomerMasterForm = () => {
   };
 
   useEffect(() => {
-    if (companyId) {
-      fetchCustomers();
-    }
-  }, [companyId]);
+    fetchCustomers();
+  }, []);
 
-  // Validate form
+  // Validate form - Updated validation rules
   const validateForm = () => {
     const newErrors = {};
     
-    if (!formData.first_name.trim()) {
+    if (!formData.first_name?.trim()) {
       newErrors.first_name = 'First name is required';
     }
     
-    if (!formData.last_name.trim()) {
+    if (!formData.last_name?.trim()) {
       newErrors.last_name = 'Last name is required';
     }
     
-    if (!formData.email.trim()) {
+    if (!formData.email?.trim()) {
       newErrors.email = 'Email is required';
     } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
       newErrors.email = 'Email is invalid';
     }
     
-    if (!formData.phone.trim()) {
+    if (!formData.phone?.trim()) {
       newErrors.phone = 'Phone number is required';
     } else if (!/^\d{10}$/.test(formData.phone)) {
       newErrors.phone = 'Phone number must be 10 digits';
     }
     
-    if (formData.pan_number && !/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(formData.pan_number)) {
-      newErrors.pan_number = 'Invalid PAN number format';
+    if (!formData.pan_number?.trim()) {
+      newErrors.pan_number = 'PAN number is required';
+    } else if (!/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(formData.pan_number.toUpperCase())) {
+      newErrors.pan_number = 'Invalid PAN number format (e.g., ABCDE1234F)';
     }
     
-    if (formData.gst_number && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/.test(formData.gst_number)) {
-      newErrors.gst_number = 'Invalid GST number format';
+    if (formData.gstin_number && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/.test(formData.gstin_number.toUpperCase())) {
+      newErrors.gstin_number = 'Invalid GSTIN number format';
+    }
+
+    // Validate company fields if customer_type is 'company'
+    if (formData.customer_type === 'company') {
+      if (!formData.company_name?.trim()) {
+        newErrors.company_name = 'Company name is required for company type';
+      }
     }
     
     setErrors(newErrors);
@@ -133,17 +134,25 @@ const CustomerMasterForm = () => {
   // Handle input change
   const handleInputChange = (e) => {
     const { name, value, type, checked } = e.target;
+    
+    // Convert to uppercase for PAN and GSTIN
+    let processedValue = value;
+    if (name === 'pan_number' || name === 'gstin_number') {
+      processedValue = value.toUpperCase();
+    }
+    
     setFormData(prev => ({
       ...prev,
-      [name]: type === 'checkbox' ? checked : value
+      [name]: type === 'checkbox' ? checked : processedValue
     }));
+    
     // Clear error for this field
     if (errors[name]) {
       setErrors(prev => ({ ...prev, [name]: '' }));
     }
   };
 
-  // Submit form
+  // Submit form - Updated to match backend API
   const handleSubmit = async (e) => {
     e.preventDefault();
     
@@ -154,6 +163,31 @@ const CustomerMasterForm = () => {
     setLoading(true);
     
     try {
+      // Prepare data for API
+      const submitData = {
+        first_name: formData.first_name,
+        last_name: formData.last_name,
+        email: formData.email,
+        phone: formData.phone,
+        address_line1: formData.address_line1 || null,
+        address_line2: formData.address_line2 || null,
+        city: formData.city || null,
+        state: formData.state || null,
+        country: formData.country || null,
+        postal_code: formData.postal_code || null,
+        pan_number: formData.pan_number.toUpperCase(),
+        gstin_number: formData.gstin_number?.toUpperCase() || null,
+        customer_type: formData.customer_type,
+        is_active: formData.is_active
+      };
+
+      // Add company details if customer_type is 'company'
+      if (formData.customer_type === 'company') {
+        submitData.company_name = formData.company_name;
+        submitData.industry = formData.industry || null;
+        submitData.company_address = formData.company_address || null;
+      }
+
       const url = editingCustomer 
         ? `${BaseUrl}/customers/${editingCustomer.customer_id}`
         : `${BaseUrl}/customers`;
@@ -163,18 +197,18 @@ const CustomerMasterForm = () => {
       const response = await fetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData)
+        body: JSON.stringify(submitData)
       });
       
       const data = await response.json();
       
       if (data.success) {
-        alert(editingCustomer ? 'Customer updated successfully!' : 'Customer created successfully!');
+        alert(editingCustomer ? 'Customer updated successfully!' : 'Customer created successfully! Default password: welcome');
         setShowModal(false);
         resetForm();
         fetchCustomers();
       } else {
-        alert(data.message || 'Operation failed');
+        alert(data.error || data.message || 'Operation failed');
       }
     } catch (error) {
       console.error('Error saving customer:', error);
@@ -189,14 +223,16 @@ const CustomerMasterForm = () => {
     if (window.confirm(`Are you sure you want to delete customer "${customer.first_name} ${customer.last_name}"?`)) {
       setLoading(true);
       try {
-        const response = await fetch(`${BaseUrl}/customers/${customer.customer_id}`, { method: 'DELETE' });
+        const response = await fetch(`${BaseUrl}/customers/${customer.customer_id}`, { 
+          method: 'DELETE' 
+        });
         const data = await response.json();
         
         if (data.success) {
           alert('Customer deleted successfully!');
           fetchCustomers();
         } else {
-          alert(data.message || 'Delete failed');
+          alert(data.error || 'Delete failed');
         }
       } catch (error) {
         console.error('Error deleting customer:', error);
@@ -207,31 +243,54 @@ const CustomerMasterForm = () => {
     }
   };
 
-  // Edit customer
+  // Reset password
+  const handleResetPassword = async (customerId) => {
+    if (window.confirm('Reset password to default "welcome"?')) {
+      setLoading(true);
+      try {
+        const response = await fetch(`${BaseUrl}/customers/${customerId}/reset-password`, {
+          method: 'PATCH'
+        });
+        const data = await response.json();
+        
+        if (data.success) {
+          alert('Password reset to default: welcome');
+        } else {
+          alert(data.error || 'Reset failed');
+        }
+      } catch (error) {
+        console.error('Error resetting password:', error);
+        alert('Error resetting password');
+      } finally {
+        setLoading(false);
+        setShowPasswordReset(false);
+      }
+    }
+  };
+
+  // Edit customer - Updated to handle company details
   const handleEdit = (customer) => {
     setEditingCustomer(customer);
     setFormData({
       customer_id: customer.customer_id,
-      company_id: customer.company_id,
       first_name: customer.first_name || '',
       last_name: customer.last_name || '',
       email: customer.email || '',
       phone: customer.phone || '',
-      alternate_phone: customer.alternate_phone || '',
       address_line1: customer.address_line1 || '',
       address_line2: customer.address_line2 || '',
       city: customer.city || '',
       state: customer.state || '',
-      pincode: customer.pincode || '',
       country: customer.country || 'India',
+      postal_code: customer.postal_code || '',
       pan_number: customer.pan_number || '',
-      gst_number: customer.gst_number || '',
+      gstin_number: customer.gstin_number || '',
       customer_type: customer.customer_type || 'individual',
-      credit_limit: customer.credit_limit || 0,
-      payment_terms: customer.payment_terms || 30,
-      status: customer.status || 'active',
-      notes: customer.notes || '',
-      created_by: customer.created_by
+      is_active: customer.is_active !== undefined ? customer.is_active : true,
+      // Company fields
+      company_name: customer.company_name || '',
+      industry: customer.industry || '',
+      company_address: customer.company_address || ''
     });
     setShowModal(true);
   };
@@ -240,26 +299,23 @@ const CustomerMasterForm = () => {
   const resetForm = () => {
     setFormData({
       customer_id: null,
-      company_id: companyId,
       first_name: '',
       last_name: '',
       email: '',
       phone: '',
-      alternate_phone: '',
       address_line1: '',
       address_line2: '',
       city: '',
       state: '',
-      pincode: '',
       country: 'India',
+      postal_code: '',
       pan_number: '',
-      gst_number: '',
+      gstin_number: '',
       customer_type: 'individual',
-      credit_limit: 0,
-      payment_terms: 30,
-      status: 'active',
-      notes: '',
-      created_by: createdBy
+      is_active: true,
+      company_name: '',
+      industry: '',
+      company_address: ''
     });
     setEditingCustomer(null);
     setErrors({});
@@ -267,21 +323,24 @@ const CustomerMasterForm = () => {
 
   // Export to CSV
   const exportToCSV = () => {
-    const headers = ['Customer ID', 'First Name', 'Last Name', 'Email', 'Phone', 'Address', 'City', 'State', 'Pincode', 'PAN Number', 'GST Number', 'Type', 'Status'];
-    const rows = customers.map(customer => [
-      customer.customer_id,
-      customer.first_name,
-      customer.last_name,
-      customer.email,
-      customer.phone,
-      `${customer.address_line1 || ''} ${customer.address_line2 || ''}`.trim(),
-      customer.city || '',
-      customer.state || '',
-      customer.pincode || '',
-      customer.pan_number || '',
-      customer.gst_number || '',
-      customer.customer_type,
-      customer.status
+    const headers = ['ID', 'First Name', 'Last Name', 'Email', 'Phone', 'Address', 'City', 'State', 'Country', 'Postal Code', 'PAN', 'GSTIN', 'Type', 'Status', 'Company Name', 'Industry'];
+    const rows = customers.map(c => [
+      c.customer_id,
+      c.first_name,
+      c.last_name,
+      c.email,
+      c.phone,
+      `${c.address_line1 || ''} ${c.address_line2 || ''}`.trim(),
+      c.city || '',
+      c.state || '',
+      c.country || '',
+      c.postal_code || '',
+      c.pan_number || '',
+      c.gstin_number || '',
+      c.customer_type,
+      c.is_active ? 'Active' : 'Inactive',
+      c.company_name || '',
+      c.industry || ''
     ]);
 
     const csvContent = [headers, ...rows].map(row => row.join(',')).join('\n');
@@ -293,16 +352,39 @@ const CustomerMasterForm = () => {
     a.click();
   };
 
-  // Handle bulk import
+  // Handle bulk import - Updated to match API
   const handleBulkImport = async () => {
     try {
-      const customers = JSON.parse(bulkData);
+      const customersData = JSON.parse(bulkData);
       
-      for (const customer of customers) {
+      for (const customer of customersData) {
+        const submitData = {
+          first_name: customer.first_name,
+          last_name: customer.last_name,
+          email: customer.email,
+          phone: customer.phone,
+          address_line1: customer.address_line1 || null,
+          address_line2: customer.address_line2 || null,
+          city: customer.city || null,
+          state: customer.state || null,
+          country: customer.country || 'India',
+          postal_code: customer.postal_code || null,
+          pan_number: customer.pan_number?.toUpperCase() || '',
+          gstin_number: customer.gstin_number?.toUpperCase() || null,
+          customer_type: customer.customer_type || 'individual',
+          is_active: customer.is_active !== undefined ? customer.is_active : true
+        };
+
+        if (customer.customer_type === 'company') {
+          submitData.company_name = customer.company_name;
+          submitData.industry = customer.industry || null;
+          submitData.company_address = customer.company_address || null;
+        }
+
         await fetch(`${BaseUrl}/customers`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...customer, company_id: companyId, created_by: createdBy })
+          body: JSON.stringify(submitData)
         });
       }
       
@@ -311,7 +393,7 @@ const CustomerMasterForm = () => {
       alert('Bulk data imported successfully!');
       fetchCustomers();
     } catch (error) {
-      alert('Invalid JSON format');
+      alert('Invalid JSON format or import failed: ' + error.message);
     }
   };
 
@@ -323,31 +405,24 @@ const CustomerMasterForm = () => {
       customer.last_name?.toLowerCase().includes(searchLower) ||
       customer.email?.toLowerCase().includes(searchLower) ||
       customer.phone?.includes(searchTerm) ||
-      customer.pan_number?.toLowerCase().includes(searchLower)
+      customer.pan_number?.toLowerCase().includes(searchLower) ||
+      customer.company_name?.toLowerCase().includes(searchLower)
     );
   });
 
-  const getStatusBadge = (status) => {
-    switch(status) {
-      case 'active':
-        return { text: 'Active', color: 'text-emerald-600', bg: 'bg-emerald-100', icon: CheckCircle };
-      case 'inactive':
-        return { text: 'Inactive', color: 'text-slate-600', bg: 'bg-slate-100', icon: AlertCircle };
-      case 'blocked':
-        return { text: 'Blocked', color: 'text-rose-600', bg: 'bg-rose-100', icon: AlertCircle };
-      default:
-        return { text: 'Active', color: 'text-emerald-600', bg: 'bg-emerald-100', icon: CheckCircle };
+  const getStatusBadge = (isActive) => {
+    if (isActive) {
+      return { text: 'Active', color: 'text-emerald-600', bg: 'bg-emerald-100', icon: CheckCircle };
     }
+    return { text: 'Inactive', color: 'text-slate-600', bg: 'bg-slate-100', icon: AlertCircle };
   };
 
   const getCustomerTypeBadge = (type) => {
     switch(type) {
       case 'individual':
         return { text: 'Individual', color: 'text-blue-600', bg: 'bg-blue-100', icon: User };
-      case 'business':
-        return { text: 'Business', color: 'text-purple-600', bg: 'bg-purple-100', icon: Building };
-      case 'government':
-        return { text: 'Government', color: 'text-amber-600', bg: 'bg-amber-100', icon: Building };
+      case 'company':
+        return { text: 'Company', color: 'text-purple-600', bg: 'bg-purple-100', icon: Building };
       default:
         return { text: 'Individual', color: 'text-blue-600', bg: 'bg-blue-100', icon: User };
     }
@@ -363,7 +438,7 @@ const CustomerMasterForm = () => {
             <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Customer Master</h1>
             <p className="mt-1 text-sm text-slate-500">Manage customer information, contact details, and tax identifiers</p>
           </div>
-          <div className="flex gap-3">
+          <div className="flex gap-3 flex-wrap">
             <button
               onClick={() => setShowBulkModal(true)}
               className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition-all hover:bg-slate-50"
@@ -397,7 +472,7 @@ const CustomerMasterForm = () => {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
             <input
               type="text"
-              placeholder="Search by name, email, phone, or PAN..."
+              placeholder="Search by name, email, phone, PAN, or company..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-700 outline-none transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
@@ -423,7 +498,7 @@ const CustomerMasterForm = () => {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-slate-500">Active Customers</p>
-                <p className="text-2xl font-bold text-emerald-600">{customers.filter(c => c.status === 'active').length}</p>
+                <p className="text-2xl font-bold text-emerald-600">{customers.filter(c => c.is_active).length}</p>
               </div>
               <div className="rounded-2xl bg-emerald-500/10 p-3 text-emerald-600">
                 <CheckCircle size={24} />
@@ -434,8 +509,8 @@ const CustomerMasterForm = () => {
           <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-slate-500">Business Customers</p>
-                <p className="text-2xl font-bold text-purple-600">{customers.filter(c => c.customer_type === 'business').length}</p>
+                <p className="text-sm font-medium text-slate-500">Company Customers</p>
+                <p className="text-2xl font-bold text-purple-600">{customers.filter(c => c.customer_type === 'company').length}</p>
               </div>
               <div className="rounded-2xl bg-purple-500/10 p-3 text-purple-600">
                 <Building size={24} />
@@ -446,8 +521,8 @@ const CustomerMasterForm = () => {
           <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-slate-500">With GST/PAN</p>
-                <p className="text-2xl font-bold text-amber-600">{customers.filter(c => c.gst_number || c.pan_number).length}</p>
+                <p className="text-sm font-medium text-slate-500">With PAN/GST</p>
+                <p className="text-2xl font-bold text-amber-600">{customers.filter(c => c.gstin_number || c.pan_number).length}</p>
               </div>
               <div className="rounded-2xl bg-amber-500/10 p-3 text-amber-600">
                 <FileText size={24} />
@@ -456,18 +531,18 @@ const CustomerMasterForm = () => {
           </div>
         </div>
 
-        {/* Customers Table */}
+        {/* Customers Table - Updated columns */}
         <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-slate-200">
               <thead className="bg-slate-50/80">
                 <tr>
                   <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">ID</th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Customer Name</th>
+                  <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Customer</th>
                   <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Contact</th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Address</th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">PAN/GST</th>
+                  <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">PAN/GSTIN</th>
                   <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Type</th>
+                  <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Company</th>
                   <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Status</th>
                   <th className="px-6 py-4 text-center text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Actions</th>
                 </tr>
@@ -489,14 +564,14 @@ const CustomerMasterForm = () => {
                   </tr>
                 ) : (
                   filteredCustomers.map((customer) => {
-                    const status = getStatusBadge(customer.status);
+                    const status = getStatusBadge(customer.is_active);
                     const StatusIcon = status.icon;
                     const type = getCustomerTypeBadge(customer.customer_type);
                     const TypeIcon = type.icon;
                     
                     return (
                       <tr key={customer.customer_id} className="transition-colors hover:bg-slate-50/80">
-                        <td className="whitespace-nowrap px-6 py-4 text-sm text-slate-600">
+                        <td className="whitespace-nowrap px-6 py-4 text-sm font-medium text-slate-600">
                           #{customer.customer_id}
                         </td>
                         <td className="whitespace-nowrap px-6 py-4">
@@ -515,30 +590,18 @@ const CustomerMasterForm = () => {
                         <td className="whitespace-nowrap px-6 py-4">
                           <div>
                             <p className="text-sm text-slate-700">{customer.phone}</p>
-                            {customer.alternate_phone && (
-                              <p className="text-xs text-slate-500">{customer.alternate_phone}</p>
-                            )}
-                          </div>
-                        </td>
-                        <td className="px-6 py-4">
-                          <div className="max-w-[200px]">
-                            <p className="text-sm text-slate-700 truncate">
-                              {customer.address_line1}{customer.address_line2 ? `, ${customer.address_line2}` : ''}
-                            </p>
-                            <p className="text-xs text-slate-500">
-                              {customer.city}, {customer.state} - {customer.pincode}
-                            </p>
+                            <p className="text-xs text-slate-500">{customer.city}, {customer.state}</p>
                           </div>
                         </td>
                         <td className="whitespace-nowrap px-6 py-4">
                           <div>
                             {customer.pan_number && (
-                              <p className="text-sm text-slate-700">PAN: {customer.pan_number}</p>
+                              <p className="text-sm font-medium text-slate-700">{customer.pan_number}</p>
                             )}
-                            {customer.gst_number && (
-                              <p className="text-xs text-slate-500">GST: {customer.gst_number}</p>
+                            {customer.gstin_number && (
+                              <p className="text-xs text-slate-500">{customer.gstin_number}</p>
                             )}
-                            {!customer.pan_number && !customer.gst_number && (
+                            {!customer.pan_number && !customer.gstin_number && (
                               <p className="text-sm text-slate-400">-</p>
                             )}
                           </div>
@@ -550,19 +613,38 @@ const CustomerMasterForm = () => {
                           </div>
                         </td>
                         <td className="whitespace-nowrap px-6 py-4">
+                          {customer.customer_type === 'company' ? (
+                            <div>
+                              <p className="text-sm font-medium text-slate-700">{customer.company_name}</p>
+                              {customer.industry && (
+                                <p className="text-xs text-slate-500">{customer.industry}</p>
+                              )}
+                            </div>
+                          ) : (
+                            <p className="text-sm text-slate-400">-</p>
+                          )}
+                        </td>
+                        <td className="whitespace-nowrap px-6 py-4">
                           <div className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 ${status.bg} ${status.color}`}>
                             <StatusIcon size={12} />
                             <span className="text-xs font-medium">{status.text}</span>
                           </div>
                         </td>
                         <td className="whitespace-nowrap px-6 py-4 text-center">
-                          <div className="flex items-center justify-center gap-2">
+                          <div className="flex items-center justify-center gap-1">
                             <button
                               onClick={() => handleEdit(customer)}
                               className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-indigo-50 hover:text-indigo-600"
                               title="Edit"
                             >
                               <Edit2 size={17} />
+                            </button>
+                            <button
+                              onClick={() => handleResetPassword(customer.customer_id)}
+                              className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-amber-50 hover:text-amber-600"
+                              title="Reset Password"
+                            >
+                              <Key size={17} />
                             </button>
                             <button
                               onClick={() => handleDelete(customer)}
@@ -583,7 +665,7 @@ const CustomerMasterForm = () => {
         </div>
       </div>
 
-      {/* Customer Form Modal */}
+      {/* Customer Form Modal - Updated fields */}
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-start justify-center bg-slate-900/40 px-4 py-10 backdrop-blur-sm">
           <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
@@ -593,7 +675,9 @@ const CustomerMasterForm = () => {
                   <h2 className="font-display text-xl font-bold text-white">
                     {editingCustomer ? 'Edit Customer' : 'Add New Customer'}
                   </h2>
-                  <p className="mt-1 text-sm text-indigo-100">Enter customer details including contact information and tax identifiers</p>
+                  <p className="mt-1 text-sm text-indigo-100">
+                    {editingCustomer ? 'Update customer details' : 'Create new customer with default password: welcome'}
+                  </p>
                 </div>
                 <button
                   onClick={() => {
@@ -609,7 +693,7 @@ const CustomerMasterForm = () => {
 
             <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto bg-slate-50 p-6">
               <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-                {/* Personal Information Section */}
+                {/* Personal Information */}
                 <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:col-span-2">
                   <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-700">
                     <User size={16} className="text-indigo-500" />
@@ -645,7 +729,7 @@ const CustomerMasterForm = () => {
                   </div>
                 </div>
 
-                {/* Contact Information Section */}
+                {/* Contact Information */}
                 <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:col-span-2">
                   <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-700">
                     <Mail size={16} className="text-indigo-500" />
@@ -679,21 +763,10 @@ const CustomerMasterForm = () => {
                       />
                       {errors.phone && <p className="mt-1 text-xs text-rose-500">{errors.phone}</p>}
                     </div>
-                    <div>
-                      <label className="mb-1 block text-sm font-medium text-slate-700">Alternate Phone</label>
-                      <input
-                        type="tel"
-                        name="alternate_phone"
-                        value={formData.alternate_phone}
-                        onChange={handleInputChange}
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-                        placeholder="Optional"
-                      />
-                    </div>
                   </div>
                 </div>
 
-                {/* Address Section */}
+                {/* Address Information */}
                 <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:col-span-2">
                   <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-700">
                     <MapPin size={16} className="text-indigo-500" />
@@ -742,11 +815,11 @@ const CustomerMasterForm = () => {
                         />
                       </div>
                       <div>
-                        <label className="mb-1 block text-sm font-medium text-slate-700">Pincode</label>
+                        <label className="mb-1 block text-sm font-medium text-slate-700">Postal Code</label>
                         <input
                           type="text"
-                          name="pincode"
-                          value={formData.pincode}
+                          name="postal_code"
+                          value={formData.postal_code}
                           onChange={handleInputChange}
                           className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
                         />
@@ -765,15 +838,17 @@ const CustomerMasterForm = () => {
                   </div>
                 </div>
 
-                {/* Tax Information Section */}
-                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                {/* Tax Information */}
+                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:col-span-2">
                   <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-700">
                     <CreditCard size={16} className="text-indigo-500" />
                     Tax Information
                   </h3>
-                  <div className="space-y-4">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                      <label className="mb-1 block text-sm font-medium text-slate-700">PAN Number</label>
+                      <label className="mb-1 block text-sm font-medium text-slate-700">
+                        PAN Number <span className="text-rose-500">*</span>
+                      </label>
                       <input
                         type="text"
                         name="pan_number"
@@ -785,29 +860,31 @@ const CustomerMasterForm = () => {
                       {errors.pan_number && <p className="mt-1 text-xs text-rose-500">{errors.pan_number}</p>}
                     </div>
                     <div>
-                      <label className="mb-1 block text-sm font-medium text-slate-700">GST Number</label>
+                      <label className="mb-1 block text-sm font-medium text-slate-700">GSTIN Number</label>
                       <input
                         type="text"
-                        name="gst_number"
-                        value={formData.gst_number}
+                        name="gstin_number"
+                        value={formData.gstin_number}
                         onChange={handleInputChange}
-                        className={`w-full rounded-lg border ${errors.gst_number ? 'border-rose-500' : 'border-slate-300'} px-3 py-2 text-sm uppercase focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20`}
+                        className={`w-full rounded-lg border ${errors.gstin_number ? 'border-rose-500' : 'border-slate-300'} px-3 py-2 text-sm uppercase focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20`}
                         placeholder="22AAAAA0000A1Z"
                       />
-                      {errors.gst_number && <p className="mt-1 text-xs text-rose-500">{errors.gst_number}</p>}
+                      {errors.gstin_number && <p className="mt-1 text-xs text-rose-500">{errors.gstin_number}</p>}
                     </div>
                   </div>
                 </div>
 
-                {/* Business Information Section */}
+                {/* Customer Type & Company Details */}
                 <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
                   <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-700">
                     <Building size={16} className="text-indigo-500" />
-                    Business Information
+                    Customer Type
                   </h3>
                   <div className="space-y-4">
                     <div>
-                      <label className="mb-1 block text-sm font-medium text-slate-700">Customer Type</label>
+                      <label className="mb-1 block text-sm font-medium text-slate-700">
+                        Customer Type <span className="text-rose-500">*</span>
+                      </label>
                       <select
                         name="customer_type"
                         value={formData.customer_type}
@@ -815,65 +892,77 @@ const CustomerMasterForm = () => {
                         className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
                       >
                         <option value="individual">Individual</option>
-                        <option value="business">Business / Company</option>
-                        <option value="government">Government / Public Sector</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-sm font-medium text-slate-700">Credit Limit (₹)</label>
-                      <input
-                        type="number"
-                        name="credit_limit"
-                        value={formData.credit_limit}
-                        onChange={handleInputChange}
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-                        min="0"
-                        step="1000"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-sm font-medium text-slate-700">Payment Terms (Days)</label>
-                      <select
-                        name="payment_terms"
-                        value={formData.payment_terms}
-                        onChange={handleInputChange}
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-                      >
-                        <option value="0">Advance Payment</option>
-                        <option value="15">15 Days</option>
-                        <option value="30">30 Days</option>
-                        <option value="45">45 Days</option>
-                        <option value="60">60 Days</option>
-                        <option value="90">90 Days</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-sm font-medium text-slate-700">Status</label>
-                      <select
-                        name="status"
-                        value={formData.status}
-                        onChange={handleInputChange}
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-                      >
-                        <option value="active">Active</option>
-                        <option value="inactive">Inactive</option>
-                        <option value="blocked">Blocked</option>
+                        <option value="company">Company / Business</option>
                       </select>
                     </div>
                   </div>
                 </div>
 
-                {/* Notes Section */}
-                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:col-span-2">
-                  <label className="mb-1 block text-sm font-medium text-slate-700">Additional Notes</label>
-                  <textarea
-                    name="notes"
-                    value={formData.notes}
-                    onChange={handleInputChange}
-                    rows="3"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-                    placeholder="Any additional information about the customer..."
-                  />
+                {/* Company Details - Only show when customer_type is 'company' */}
+                {formData.customer_type === 'company' && (
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                    <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-700">
+                      <Building size={16} className="text-purple-500" />
+                      Company Details
+                    </h3>
+                    <div className="space-y-4">
+                      <div>
+                        <label className="mb-1 block text-sm font-medium text-slate-700">
+                          Company Name <span className="text-rose-500">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          name="company_name"
+                          value={formData.company_name}
+                          onChange={handleInputChange}
+                          className={`w-full rounded-lg border ${errors.company_name ? 'border-rose-500' : 'border-slate-300'} px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20`}
+                        />
+                        {errors.company_name && <p className="mt-1 text-xs text-rose-500">{errors.company_name}</p>}
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-sm font-medium text-slate-700">Industry</label>
+                        <input
+                          type="text"
+                          name="industry"
+                          value={formData.industry}
+                          onChange={handleInputChange}
+                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                          placeholder="e.g., Technology, Manufacturing, Retail"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-sm font-medium text-slate-700">Company Address</label>
+                        <textarea
+                          name="company_address"
+                          value={formData.company_address}
+                          onChange={handleInputChange}
+                          rows="3"
+                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                          placeholder="Registered office address"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Status */}
+                <div className={`rounded-2xl border border-slate-200 bg-white p-4 shadow-sm ${formData.customer_type === 'company' ? '' : 'md:col-span-2'}`}>
+                  <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-700">
+                    <CheckCircle size={16} className="text-indigo-500" />
+                    Status
+                  </h3>
+                  <div>
+                    <label className="mb-1 block text-sm font-medium text-slate-700">Account Status</label>
+                    <select
+                      name="is_active"
+                      value={formData.is_active}
+                      onChange={handleInputChange}
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                    >
+                      <option value={true}>Active</option>
+                      <option value={false}>Inactive</option>
+                    </select>
+                  </div>
                 </div>
               </div>
 
@@ -940,10 +1029,13 @@ const CustomerMasterForm = () => {
     "address_line1": "123 Main Street",
     "city": "Mumbai",
     "state": "Maharashtra",
-    "pincode": "400001",
+    "postal_code": "400001",
     "pan_number": "ABCDE1234F",
-    "customer_type": "business",
-    "status": "active"
+    "gstin_number": "22AAAAA0000A1Z",
+    "customer_type": "company",
+    "company_name": "ABC Corp",
+    "industry": "Technology",
+    "is_active": true
   }
 ]`}
                 />
