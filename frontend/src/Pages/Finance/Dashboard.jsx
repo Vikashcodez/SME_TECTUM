@@ -1,8 +1,8 @@
-// components/Dashboard.jsx
+// components/Dashboard.jsx - Updated with Score Explanation Modal
 import React, { useContext, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { Download, TrendingUp, TrendingDown, DollarSign, Wallet, Activity, Shield, ChevronRight, BarChart3, PieChart as PieChartIcon, ArrowUpRight, ArrowDownRight, Minus, Eye, Edit3, Filter, Calendar, RefreshCw } from 'lucide-react';
+import { Download, TrendingUp, TrendingDown, DollarSign, Wallet, Activity, Shield, ChevronRight, BarChart3, PieChart as PieChartIcon, ArrowUpRight, ArrowDownRight, Minus, Eye, Edit3, Filter, Calendar, RefreshCw, FileText, Printer, Info, X } from 'lucide-react';
 import { AuthContext } from '../../context/AuthContext';
 import Layout from '../../components/layout/Layout';
 import {
@@ -10,7 +10,7 @@ import {
   ResponsiveContainer, PieChart, Pie, Cell, RadialBarChart, RadialBar,
   Legend, ComposedChart, Line
 } from 'recharts';
- 
+
 const Dashboard = ({ onAddClick }) => {
   const navigate = useNavigate();
   const { user } = useContext(AuthContext);
@@ -18,8 +18,10 @@ const Dashboard = ({ onAddClick }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [selectedFiscalYear, setSelectedFiscalYear] = useState('');
-  const [activeTab, setActiveTab] = useState('overview');
   const [hoveredCard, setHoveredCard] = useState(null);
+  const [showReport, setShowReport] = useState(false);
+  const [showScoreModal, setShowScoreModal] = useState(false);
+  const [selectedScoreType, setSelectedScoreType] = useState('');
 
   const handleAdd = () => {
     if (onAddClick) return onAddClick();
@@ -97,7 +99,14 @@ const Dashboard = ({ onAddClick }) => {
   }, [entries]);
 
   const healthMetrics = useMemo(() => {
-    if (!latestEntry) return { financialScore: 0, liquidityScore: 0, currentRatio: null, receivableDays: null, liquidityRatio: 0, wcUtilization: 0, cashReserveMonths: 0, debtToRevenue: null, interestCoverage: null, workingCapitalRatio: null, over60DaysPercent: 0, over90DaysPercent: 0 };
+    if (!latestEntry) return { 
+      financialScore: 0, liquidityScore: 0, currentRatio: null, receivableDays: null, 
+      liquidityRatio: 0, wcUtilization: 0, cashReserveMonths: 0, debtToRevenue: null, 
+      interestCoverage: null, workingCapitalRatio: null, over60DaysPercent: 0, over90DaysPercent: 0,
+      // Detailed breakdown for explanation
+      scoreBreakdown: { currentRatio: 0, liquidityRatio: 0, cashReserve: 0, debtToRevenue: 0, over60Days: 0 }
+    };
+    
     const currentAssets = Number(latestEntry.current_assets || 0);
     const currentLiabilities = Number(latestEntry.current_liabilities || 0);
     const revenue = Number(latestEntry.revenue || 0);
@@ -119,23 +128,94 @@ const Dashboard = ({ onAddClick }) => {
     const receivableDays = revenue > 0 ? (receivablesTotal / revenue) * 30 : null;
     const liquidityRatio = currentLiabilities > 0 ? cashBalance / currentLiabilities : 0;
     const wcUtilization = Number(latestEntry.working_capital_limit || 0) > 0 ? (Number(latestEntry.wc_utilization_used || 0) / Number(latestEntry.working_capital_limit || 1)) * 100 : 0;
+    
     let financialScore = 0;
-    if (currentRatio !== null) { if (currentRatio >= 1.5 && currentRatio <= 2) financialScore += 12; else if (currentRatio >= 1.2 && currentRatio < 1.5) financialScore += 9; else if (currentRatio > 2 && currentRatio <= 3) financialScore += 8; else if (currentRatio > 0.8 && currentRatio < 1.2) financialScore += 5; }
-    if (liquidityRatio >= 1) financialScore += 10; else if (liquidityRatio >= 0.5) financialScore += 6; else financialScore += 2;
-    if (cashReserveMonths >= 3) financialScore += 8; else if (cashReserveMonths >= 2) financialScore += 6; else if (cashReserveMonths >= 1) financialScore += 4;
-    if (debtToRevenue !== null) { if (debtToRevenue <= 0.5) financialScore += 5; else if (debtToRevenue <= 1) financialScore += 3; else financialScore += 1; }
-    if (over60DaysPercent <= 10) financialScore += 5; else if (over60DaysPercent <= 25) financialScore += 3; else financialScore += 1;
+    let scoreBreakdown = { currentRatio: 0, liquidityRatio: 0, cashReserve: 0, debtToRevenue: 0, over60Days: 0 };
+    
+    // 1. Current Ratio (max 12 points)
+    if (currentRatio !== null) { 
+      if (currentRatio >= 1.5 && currentRatio <= 2) {
+        financialScore += 12;
+        scoreBreakdown.currentRatio = 12;
+      } else if (currentRatio >= 1.2 && currentRatio < 1.5) {
+        financialScore += 9;
+        scoreBreakdown.currentRatio = 9;
+      } else if (currentRatio > 2 && currentRatio <= 3) {
+        financialScore += 8;
+        scoreBreakdown.currentRatio = 8;
+      } else if (currentRatio > 0.8 && currentRatio < 1.2) {
+        financialScore += 5;
+        scoreBreakdown.currentRatio = 5;
+      }
+    }
+    
+    // 2. Liquidity Ratio (max 10 points)
+    if (liquidityRatio >= 1) {
+      financialScore += 10;
+      scoreBreakdown.liquidityRatio = 10;
+    } else if (liquidityRatio >= 0.5) {
+      financialScore += 6;
+      scoreBreakdown.liquidityRatio = 6;
+    } else {
+      financialScore += 2;
+      scoreBreakdown.liquidityRatio = 2;
+    }
+    
+    // 3. Cash Reserve (max 8 points)
+    if (cashReserveMonths >= 3) {
+      financialScore += 8;
+      scoreBreakdown.cashReserve = 8;
+    } else if (cashReserveMonths >= 2) {
+      financialScore += 6;
+      scoreBreakdown.cashReserve = 6;
+    } else if (cashReserveMonths >= 1) {
+      financialScore += 4;
+      scoreBreakdown.cashReserve = 4;
+    }
+    
+    // 4. Debt to Revenue (max 5 points)
+    if (debtToRevenue !== null) { 
+      if (debtToRevenue <= 0.5) {
+        financialScore += 5;
+        scoreBreakdown.debtToRevenue = 5;
+      } else if (debtToRevenue <= 1) {
+        financialScore += 3;
+        scoreBreakdown.debtToRevenue = 3;
+      } else {
+        financialScore += 1;
+        scoreBreakdown.debtToRevenue = 1;
+      }
+    }
+    
+    // 5. Over 60 Days Receivables (max 5 points)
+    if (over60DaysPercent <= 10) {
+      financialScore += 5;
+      scoreBreakdown.over60Days = 5;
+    } else if (over60DaysPercent <= 25) {
+      financialScore += 3;
+      scoreBreakdown.over60Days = 3;
+    } else {
+      financialScore += 1;
+      scoreBreakdown.over60Days = 1;
+    }
+    
     financialScore = Math.min(40, financialScore);
+    
     let liquidityScore = 0;
     if (cashReserveMonths >= 3) liquidityScore += 8; else if (cashReserveMonths >= 2) liquidityScore += 6; else if (cashReserveMonths >= 1) liquidityScore += 4;
     if (liquidityRatio >= 1) liquidityScore += 6; else if (liquidityRatio >= 0.5) liquidityScore += 4; else liquidityScore += 1;
     if (currentRatio !== null) { if (currentRatio >= 1.5 && currentRatio <= 2.0) liquidityScore += 6; else if (currentRatio >= 1.2 && currentRatio < 1.5) liquidityScore += 4; else liquidityScore += 1; }
     if (over90DaysPercent <= 10) liquidityScore += 0; else if (over90DaysPercent <= 25) liquidityScore -= 1; else liquidityScore -= 2;
     liquidityScore = Math.max(0, Math.min(20, liquidityScore));
-    return { financialScore, liquidityScore, currentRatio, receivableDays, liquidityRatio, wcUtilization, cashReserveMonths, debtToRevenue, interestCoverage, workingCapitalRatio, over60DaysPercent, over90DaysPercent };
+    
+    return { 
+      financialScore, liquidityScore, currentRatio, receivableDays, liquidityRatio, 
+      wcUtilization, cashReserveMonths, debtToRevenue, interestCoverage, 
+      workingCapitalRatio, over60DaysPercent, over90DaysPercent, scoreBreakdown 
+    };
   }, [latestEntry]);
 
-  // ─── Chart Data ─────────────────────────────────────────
+  // Chart Data
   const revenueExpenseChartData = useMemo(() => {
     const sorted = [...entries].sort((a, b) => {
       const yA = Number(String(a.fiscal_year || '0').split('-')[0]) || 0;
@@ -177,23 +257,27 @@ const Dashboard = ({ onAddClick }) => {
   const scoreBandData = useMemo(() => {
     const total = healthMetrics.financialScore + healthMetrics.liquidityScore;
     return [
-      { name: 'Financial', value: healthMetrics.financialScore, max: 40, color: '#6366f1' },
-      { name: 'Liquidity', value: healthMetrics.liquidityScore, max: 20, color: '#06b6d4' },
+      { 
+        name: 'Financial', 
+        value: healthMetrics.financialScore, 
+        max: 40, 
+        color: '#6366f1',
+        breakdown: healthMetrics.scoreBreakdown
+      },
+      { 
+        name: 'Liquidity', 
+        value: healthMetrics.liquidityScore, 
+        max: 20, 
+        color: '#06b6d4'
+      },
     ];
   }, [healthMetrics]);
 
-  // ─── Helpers ────────────────────────────────────────────
+  // Helpers
   const getStatusBadge = (status) => {
     const normalized = (status || '').toLowerCase();
     const styles = { approved: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20', submitted: 'bg-amber-50 text-amber-700 ring-1 ring-amber-600/20', draft: 'bg-slate-100 text-slate-600 ring-1 ring-slate-500/20', rejected: 'bg-rose-50 text-rose-700 ring-1 ring-rose-600/20' };
     return styles[normalized] || 'bg-gray-100 text-gray-600 ring-1 ring-gray-500/20';
-  };
-
-  const getScoreColor = (score, max) => {
-    const pct = score / max;
-    if (pct >= 0.75) return '#10b981';
-    if (pct >= 0.5) return '#f59e0b';
-    return '#ef4444';
   };
 
   const getScoreLabel = (score, max) => {
@@ -222,7 +306,177 @@ const Dashboard = ({ onAddClick }) => {
 
   const totalScore = healthMetrics.financialScore + healthMetrics.liquidityScore;
 
-  // ─── KPI Cards Config ───────────────────────────────────
+  // Generate Financial Report
+  const generateFinancialReport = () => {
+    if (!entries.length) return null;
+
+    const latest = latestEntry;
+    const totalRevenue = entries.reduce((sum, row) => sum + Number(row.revenue || 0), 0);
+    const totalExpenses = entries.reduce((sum, row) => sum + Number(row.expenses || 0), 0);
+    const totalProfit = totalRevenue - totalExpenses;
+    const totalCash = entries.reduce((sum, row) => sum + Number(row.cash_balance || 0), 0);
+
+    const receivablesTotal = Number(latest?.recv_not_due || 0) + Number(latest?.recv_less_30 || 0) + 
+                           Number(latest?.recv_30_60 || 0) + Number(latest?.recv_60_90 || 0) + 
+                           Number(latest?.recv_90_180 || 0) + Number(latest?.recv_above_180 || 0);
+
+    const payablesTotal = Number(latest?.pay_not_due || 0) + Number(latest?.pay_less_30 || 0) + 
+                         Number(latest?.pay_30_60 || 0) + Number(latest?.pay_60_90 || 0) +
+                         Number(latest?.pay_90_180 || 0) + Number(latest?.pay_above_180 || 0);
+
+    return {
+      period: `${latest?.month || 'N/A'} ${latest?.fiscal_year || 'N/A'}`,
+      totalEntries: entries.length,
+      revenue: totalRevenue,
+      expenses: totalExpenses,
+      profit: totalProfit,
+      cashBalance: totalCash,
+      receivablesTotal,
+      payablesTotal,
+      currentRatio: healthMetrics.currentRatio,
+      cashReserveMonths: healthMetrics.cashReserveMonths,
+      debtToRevenue: healthMetrics.debtToRevenue,
+      interestCoverage: healthMetrics.interestCoverage,
+      wcUtilization: healthMetrics.wcUtilization,
+      over60DaysPercent: healthMetrics.over60DaysPercent,
+      receivableDays: healthMetrics.receivableDays,
+      healthScore: totalScore,
+      riskLevel: getScoreLabel(totalScore, 60)
+    };
+  };
+
+  const report = generateFinancialReport();
+
+  // Score Explanation Modal Content
+  const getScoreExplanation = (type) => {
+    if (type === 'financial') {
+      const breakdown = healthMetrics.scoreBreakdown;
+      return {
+        title: 'Financial Score Calculation',
+        total: healthMetrics.financialScore,
+        max: 40,
+        description: 'The Financial Score measures your company\'s financial health across 5 key parameters.',
+        details: [
+          {
+            name: 'Current Ratio',
+            value: healthMetrics.currentRatio !== null ? healthMetrics.currentRatio.toFixed(2) : 'N/A',
+            points: breakdown.currentRatio,
+            maxPoints: 12,
+            explanation: 'Current Assets ÷ Current Liabilities. Measures ability to pay short-term obligations.',
+            criteria: [
+              '≥ 1.5 and ≤ 2.0 → 12 points',
+              '1.2 - 1.5 → 9 points',
+              '2.0 - 3.0 → 8 points',
+              '0.8 - 1.2 → 5 points',
+              'Other → 0 points'
+            ]
+          },
+          {
+            name: 'Liquidity Ratio',
+            value: healthMetrics.liquidityRatio.toFixed(2),
+            points: breakdown.liquidityRatio,
+            maxPoints: 10,
+            explanation: 'Cash Balance ÷ Current Liabilities. Measures immediate liquidity position.',
+            criteria: [
+              '≥ 1.0 → 10 points',
+              '0.5 - 1.0 → 6 points',
+              '< 0.5 → 2 points'
+            ]
+          },
+          {
+            name: 'Cash Reserve',
+            value: `${healthMetrics.cashReserveMonths.toFixed(1)} months`,
+            points: breakdown.cashReserve,
+            maxPoints: 8,
+            explanation: 'Cash Balance ÷ Average Monthly Outflows. Shows how many months expenses can be covered.',
+            criteria: [
+              '≥ 3 months → 8 points',
+              '2 - 3 months → 6 points',
+              '1 - 2 months → 4 points',
+              '< 1 month → 0 points'
+            ]
+          },
+          {
+            name: 'Debt to Revenue',
+            value: healthMetrics.debtToRevenue !== null ? healthMetrics.debtToRevenue.toFixed(2) : 'N/A',
+            points: breakdown.debtToRevenue,
+            maxPoints: 5,
+            explanation: 'Total Debt ÷ Revenue. Measures debt burden relative to revenue.',
+            criteria: [
+              '≤ 0.5 → 5 points',
+              '0.5 - 1.0 → 3 points',
+              '> 1.0 → 1 point'
+            ]
+          },
+          {
+            name: 'Over 60 Days Receivables',
+            value: `${healthMetrics.over60DaysPercent.toFixed(0)}%`,
+            points: breakdown.over60Days,
+            maxPoints: 5,
+            explanation: 'Receivables > 60 days ÷ Total Receivables × 100. Measures collection efficiency.',
+            criteria: [
+              '≤ 10% → 5 points',
+              '10% - 25% → 3 points',
+              '> 25% → 1 point'
+            ]
+          }
+        ]
+      };
+    } else if (type === 'liquidity') {
+      return {
+        title: 'Liquidity Score Calculation',
+        total: healthMetrics.liquidityScore,
+        max: 20,
+        description: 'The Liquidity Score measures your company\'s ability to meet short-term obligations.',
+        details: [
+          {
+            name: 'Cash Reserve',
+            value: `${healthMetrics.cashReserveMonths.toFixed(1)} months`,
+            points: healthMetrics.cashReserveMonths >= 3 ? 8 : healthMetrics.cashReserveMonths >= 2 ? 6 : healthMetrics.cashReserveMonths >= 1 ? 4 : 0,
+            maxPoints: 8,
+            explanation: 'Cash Balance ÷ Average Monthly Outflows. Shows how many months expenses can be covered.',
+            criteria: [
+              '≥ 3 months → 8 points',
+              '2 - 3 months → 6 points',
+              '1 - 2 months → 4 points',
+              '< 1 month → 0 points'
+            ]
+          },
+          {
+            name: 'Liquidity Ratio',
+            value: healthMetrics.liquidityRatio.toFixed(2),
+            points: healthMetrics.liquidityRatio >= 1 ? 6 : healthMetrics.liquidityRatio >= 0.5 ? 4 : 1,
+            maxPoints: 6,
+            explanation: 'Cash Balance ÷ Current Liabilities. Measures immediate liquidity position.',
+            criteria: [
+              '≥ 1.0 → 6 points',
+              '0.5 - 1.0 → 4 points',
+              '< 0.5 → 1 point'
+            ]
+          },
+          {
+            name: 'Current Ratio',
+            value: healthMetrics.currentRatio !== null ? healthMetrics.currentRatio.toFixed(2) : 'N/A',
+            points: healthMetrics.currentRatio !== null ? (healthMetrics.currentRatio >= 1.5 && healthMetrics.currentRatio <= 2.0 ? 6 : healthMetrics.currentRatio >= 1.2 ? 4 : 1) : 0,
+            maxPoints: 6,
+            explanation: 'Current Assets ÷ Current Liabilities. Measures ability to pay short-term obligations.',
+            criteria: [
+              '1.5 - 2.0 → 6 points',
+              '1.2 - 1.5 → 4 points',
+              'Other → 1 point'
+            ]
+          }
+        ]
+      };
+    }
+    return null;
+  };
+
+  const handleScoreClick = (type) => {
+    setSelectedScoreType(type);
+    setShowScoreModal(true);
+  };
+
   const kpiCards = [
     { title: 'Total Revenue', value: formatCompactCurrency(metrics.totalRevenue), subtitle: `${entries.length} entries`, icon: TrendingUp, trend: metrics.totalRevenue > metrics.totalExpenses ? 'up' : 'down', gradient: 'from-emerald-500 to-teal-600', bgGlow: 'bg-emerald-500/10', iconBg: 'bg-emerald-500/15' },
     { title: 'Total Expenses', value: formatCompactCurrency(metrics.totalExpenses), subtitle: 'Selected period', icon: TrendingDown, trend: 'neutral', gradient: 'from-rose-500 to-pink-600', bgGlow: 'bg-rose-500/10', iconBg: 'bg-rose-500/15' },
@@ -248,13 +502,17 @@ const Dashboard = ({ onAddClick }) => {
   return (
     <Layout title="Finance">
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-        {/* Top toolbar: fiscal year, refresh, record button */}
+        {/* Top toolbar */}
         <div className="flex items-center justify-between">
           <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200">
             <Calendar className="w-3.5 h-3.5 text-slate-400" />
             <span className="text-sm font-semibold text-slate-700">{selectedFiscalYear || 'All Years'}</span>
           </div>
           <div className="flex items-center gap-3">
+            <button onClick={() => setShowReport(!showReport)} className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white font-semibold rounded-xl hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-500/25">
+              <FileText className="w-4 h-4" />
+              <span>{showReport ? 'Hide Report' : 'View Report'}</span>
+            </button>
             <button onClick={fetchFinancials} className="p-2 rounded-lg hover:bg-slate-100 transition-colors text-slate-400 hover:text-slate-600" title="Refresh">
               <RefreshCw className="w-4 h-4" />
             </button>
@@ -265,7 +523,7 @@ const Dashboard = ({ onAddClick }) => {
           </div>
         </div>
 
-        {/* ─── Error Banner ──────────────────────────────── */}
+        {/* Error Banner */}
         {error && (
           <div className="bg-rose-50 border border-rose-200 rounded-xl px-5 py-4 flex items-center gap-3">
             <div className="w-8 h-8 rounded-full bg-rose-100 flex items-center justify-center flex-shrink-0">
@@ -275,7 +533,7 @@ const Dashboard = ({ onAddClick }) => {
           </div>
         )}
 
-        {/* ─── KPI Cards ─────────────────────────────────── */}
+        {/* KPI Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {kpiCards.map((card, i) => {
             const Icon = card.icon;
@@ -306,9 +564,8 @@ const Dashboard = ({ onAddClick }) => {
           })}
         </div>
 
-        {/* ─── Charts Row ────────────────────────────────── */}
+        {/* Charts Row */}
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
-          {/* Revenue vs Expenses Area Chart */}
           <div className="xl:col-span-2 bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
             <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between">
               <div>
@@ -348,14 +605,17 @@ const Dashboard = ({ onAddClick }) => {
             </div>
           </div>
 
-          {/* Health Score Gauge */}
+          {/* Health Score Gauge - Clickable */}
           <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
             <div className="px-6 py-5 border-b border-slate-100">
               <h3 className="font-bold text-slate-900">Health Score</h3>
               <p className="text-xs text-slate-400 mt-0.5">Overall financial wellness</p>
             </div>
             <div className="px-4 py-6 flex flex-col items-center">
-              <div className="relative w-48 h-48">
+              <div 
+                className="relative w-48 h-48 cursor-pointer hover:scale-105 transition-transform"
+                onClick={() => handleScoreClick('financial')}
+              >
                 <ResponsiveContainer width="100%" height="100%">
                   <RadialBarChart cx="50%" cy="50%" innerRadius="60%" outerRadius="90%" data={healthGaugeData} startAngle={180} endAngle={0} barSize={18}>
                     <RadialBar background={{ fill: '#f1f5f9' }} dataKey="value" cornerRadius={10} />
@@ -365,13 +625,22 @@ const Dashboard = ({ onAddClick }) => {
                   <span className="font-display text-4xl font-bold text-slate-900">{totalScore}</span>
                   <span className="text-xs text-slate-400 font-medium">/60</span>
                 </div>
+                <div className="absolute -top-2 -right-2 bg-indigo-100 rounded-full p-1">
+                  <Info className="w-4 h-4 text-indigo-600" />
+                </div>
               </div>
-              <div className={`mt-3 px-4 py-1.5 rounded-full text-xs font-bold ${totalScore >= 45 ? 'bg-emerald-50 text-emerald-700' : totalScore >= 30 ? 'bg-amber-50 text-amber-700' : 'bg-rose-50 text-rose-700'}`}>
-                {getScoreLabel(totalScore, 60)}
+              <div className={`mt-3 px-4 py-1.5 rounded-full text-xs font-bold cursor-pointer hover:opacity-80 transition-opacity ${totalScore >= 45 ? 'bg-emerald-50 text-emerald-700' : totalScore >= 30 ? 'bg-amber-50 text-amber-700' : 'bg-rose-50 text-rose-700'}`}
+                onClick={() => handleScoreClick('financial')}
+              >
+                {getScoreLabel(totalScore, 60)} - Click for details
               </div>
               <div className="w-full mt-6 space-y-3 px-2">
                 {scoreBandData.map((band) => (
-                  <div key={band.name}>
+                  <div 
+                    key={band.name} 
+                    className="cursor-pointer hover:bg-slate-50 p-1 rounded-lg transition-colors"
+                    onClick={() => handleScoreClick(band.name === 'Financial' ? 'financial' : 'liquidity')}
+                  >
                     <div className="flex items-center justify-between text-sm mb-1.5">
                       <span className="text-slate-500 font-medium">{band.name}</span>
                       <span className="font-bold text-slate-900">{band.value}<span className="text-slate-400 font-normal">/{band.max}</span></span>
@@ -386,9 +655,8 @@ const Dashboard = ({ onAddClick }) => {
           </div>
         </div>
 
-        {/* ─── Second Charts Row ─────────────────────────── */}
+        {/* Second Charts Row */}
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
-          {/* Profit Trend */}
           <div className="xl:col-span-2 bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
             <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between">
               <div>
@@ -463,73 +731,154 @@ const Dashboard = ({ onAddClick }) => {
           </div>
         </div>
 
-        {/* ─── Financial Health Detail ───────────────────── */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-          <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between flex-wrap gap-3">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
-                <Shield className="w-4.5 h-4.5 text-white" />
+        {/* ============ FINANCIAL REPORT ============ */}
+        {showReport && report && (
+          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-lg overflow-hidden">
+            <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-indigo-50 to-slate-50">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+                  <FileText className="w-5 h-5 text-white" />
+                </div>
+                <div>
+                  <h2 className="font-bold text-slate-900 text-lg">Financial Report</h2>
+                  <p className="text-xs text-slate-500">Generated from {report.totalEntries} entries • Period: {report.period}</p>
+                </div>
               </div>
-              <div>
-                <h2 className="font-bold text-slate-900">Financial Health Report</h2>
-                <p className="text-xs text-slate-400 mt-0.5">{latestEntry ? `${latestEntry.month} ${latestEntry.fiscal_year}` : 'No data yet'}</p>
+              <div className="flex items-center gap-3">
+                <button className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-sm">
+                  <Printer className="w-4 h-4" />
+                  Print
+                </button>
+                <button className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 transition-all shadow-sm">
+                  <Download className="w-4 h-4" />
+                  Download PDF
+                </button>
               </div>
             </div>
-            <button className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-sm">
-              <Download className="w-4 h-4" />
-              Download Excel
-            </button>
-          </div>
 
-          <div className="p-6">
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4">
-              {[
-                { label: 'Current Ratio', value: healthMetrics.currentRatio !== null ? healthMetrics.currentRatio.toFixed(2) : '—', target: '1.5 – 2.0', score: healthMetrics.currentRatio ? Math.min(100, (healthMetrics.currentRatio / 2) * 100) : 0, color: '#6366f1' },
-                { label: 'Liquidity Ratio', value: healthMetrics.liquidityRatio.toFixed(2), target: '≥ 1.0', score: Math.min(100, (healthMetrics.liquidityRatio / 1) * 100), color: '#06b6d4' },
-                { label: 'Cash Reserve', value: `${healthMetrics.cashReserveMonths.toFixed(1)} mo`, target: '≥ 3 months', score: Math.min(100, (healthMetrics.cashReserveMonths / 3) * 100), color: '#10b981' },
-                { label: 'Debt/Revenue', value: healthMetrics.debtToRevenue !== null ? healthMetrics.debtToRevenue.toFixed(2) : '—', target: '≤ 0.5', score: healthMetrics.debtToRevenue !== null ? Math.max(0, 100 - (healthMetrics.debtToRevenue / 1) * 100) : 0, color: '#f59e0b' },
-                { label: 'Interest Cover', value: healthMetrics.interestCoverage !== null ? `${healthMetrics.interestCoverage.toFixed(1)}x` : '—', target: '≥ 3x', score: healthMetrics.interestCoverage ? Math.min(100, (healthMetrics.interestCoverage / 3) * 100) : 0, color: '#8b5cf6' },
-                { label: 'WC Ratio', value: healthMetrics.workingCapitalRatio !== null ? healthMetrics.workingCapitalRatio.toFixed(2) : '—', target: '≥ 0.2', score: healthMetrics.workingCapitalRatio ? Math.min(100, (healthMetrics.workingCapitalRatio / 0.3) * 100) : 0, color: '#ec4899' },
-              ].map((metric) => (
-                <div key={metric.label} className="rounded-xl border border-slate-100 bg-gradient-to-b from-slate-50/50 to-white p-4 hover:shadow-md transition-shadow">
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">{metric.label}</span>
-                    <span className="text-[10px] text-slate-300 font-medium">Target: {metric.target}</span>
-                  </div>
-                  <p className="text-2xl font-bold text-slate-900 mb-3">{metric.value}</p>
-                  <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
-                    <div className="h-full rounded-full transition-all duration-700" style={{ width: `${Math.max(0, Math.min(100, metric.score))}%`, backgroundColor: metric.color }}></div>
+            <div className="p-6 space-y-6">
+              {/* Summary Cards */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div className="bg-emerald-50 rounded-xl p-4 border border-emerald-100">
+                  <p className="text-xs text-emerald-600 font-semibold uppercase tracking-wider">Total Revenue</p>
+                  <p className="text-2xl font-bold text-emerald-700 mt-1">{formatCompactCurrency(report.revenue)}</p>
+                </div>
+                <div className="bg-rose-50 rounded-xl p-4 border border-rose-100">
+                  <p className="text-xs text-rose-600 font-semibold uppercase tracking-wider">Total Expenses</p>
+                  <p className="text-2xl font-bold text-rose-700 mt-1">{formatCompactCurrency(report.expenses)}</p>
+                </div>
+                <div className={`${report.profit >= 0 ? 'bg-teal-50 border-teal-100' : 'bg-red-50 border-red-100'} rounded-xl p-4 border`}>
+                  <p className={`text-xs ${report.profit >= 0 ? 'text-teal-600' : 'text-red-600'} font-semibold uppercase tracking-wider`}>Net Profit</p>
+                  <p className={`text-2xl font-bold ${report.profit >= 0 ? 'text-teal-700' : 'text-red-700'} mt-1`}>{formatCompactCurrency(report.profit)}</p>
+                </div>
+                <div className="bg-indigo-50 rounded-xl p-4 border border-indigo-100">
+                  <p className="text-xs text-indigo-600 font-semibold uppercase tracking-wider">Cash Balance</p>
+                  <p className="text-2xl font-bold text-indigo-700 mt-1">{formatCompactCurrency(report.cashBalance)}</p>
+                </div>
+              </div>
+
+              {/* Financial Health Metrics */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div className="bg-slate-50 rounded-xl p-4 border border-slate-200">
+                  <p className="text-xs text-slate-500 font-medium">Health Score</p>
+                  <p className="text-2xl font-bold text-slate-900 mt-1">{report.healthScore}<span className="text-sm font-normal text-slate-400">/60</span></p>
+                  <p className="text-xs text-slate-600 mt-1 font-medium">{report.riskLevel}</p>
+                </div>
+                <div className="bg-slate-50 rounded-xl p-4 border border-slate-200">
+                  <p className="text-xs text-slate-500 font-medium">Current Ratio</p>
+                  <p className="text-2xl font-bold text-slate-900 mt-1">{report.currentRatio !== null ? report.currentRatio.toFixed(2) : '—'}</p>
+                  <p className="text-xs text-slate-500 mt-1">Target: 1.5 - 2.0</p>
+                </div>
+                <div className="bg-slate-50 rounded-xl p-4 border border-slate-200">
+                  <p className="text-xs text-slate-500 font-medium">Cash Reserve</p>
+                  <p className="text-2xl font-bold text-slate-900 mt-1">{report.cashReserveMonths.toFixed(1)}<span className="text-sm font-normal text-slate-400"> mo</span></p>
+                  <p className="text-xs text-slate-500 mt-1">Target: ≥ 3 months</p>
+                </div>
+                <div className="bg-slate-50 rounded-xl p-4 border border-slate-200">
+                  <p className="text-xs text-slate-500 font-medium">Debt/Revenue</p>
+                  <p className="text-2xl font-bold text-slate-900 mt-1">{report.debtToRevenue !== null ? report.debtToRevenue.toFixed(2) : '—'}</p>
+                  <p className="text-xs text-slate-500 mt-1">Target: ≤ 0.5</p>
+                </div>
+              </div>
+
+              {/* Receivables & Payables Summary */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="bg-blue-50 rounded-xl p-4 border border-blue-100">
+                  <p className="text-xs text-blue-600 font-semibold uppercase tracking-wider">Total Receivables</p>
+                  <p className="text-2xl font-bold text-blue-700 mt-1">{formatCompactCurrency(report.receivablesTotal)}</p>
+                  <div className="flex items-center gap-4 mt-2 text-xs">
+                    <span className="text-blue-600">Over 60 Days: {report.over60DaysPercent.toFixed(0)}%</span>
+                    <span className="text-blue-600">Receivable Days: {report.receivableDays !== null ? `${report.receivableDays.toFixed(0)} days` : '—'}</span>
                   </div>
                 </div>
-              ))}
-            </div>
-
-            {/* Additional health metrics row */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-5">
-              {[
-                { label: 'Receivable Days', value: healthMetrics.receivableDays !== null ? `${healthMetrics.receivableDays.toFixed(0)} days` : '—', icon: Activity },
-                { label: 'WC Utilization', value: `${healthMetrics.wcUtilization.toFixed(0)}%`, icon: BarChart3 },
-                { label: 'Over 60 Days', value: `${healthMetrics.over60DaysPercent.toFixed(0)}%`, icon: TrendingDown },
-                { label: 'Over 90 Days', value: `${healthMetrics.over90DaysPercent.toFixed(0)}%`, icon: PieChartIcon },
-              ].map((item) => {
-                const Icon = item.icon;
-                return (
-                  <div key={item.label} className="flex items-center gap-3 rounded-xl bg-slate-50 border border-slate-100 p-4">
-                    <div className="w-9 h-9 rounded-lg bg-white border border-slate-200 flex items-center justify-center flex-shrink-0">
-                      <Icon className="w-4 h-4 text-slate-500" />
-                    </div>
-                    <div>
-                      <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">{item.label}</p>
-                      <p className="text-lg font-bold text-slate-900">{item.value}</p>
-                    </div>
+                <div className="bg-purple-50 rounded-xl p-4 border border-purple-100">
+                  <p className="text-xs text-purple-600 font-semibold uppercase tracking-wider">Total Payables</p>
+                  <p className="text-2xl font-bold text-purple-700 mt-1">{formatCompactCurrency(report.payablesTotal)}</p>
+                  <div className="flex items-center gap-4 mt-2 text-xs">
+                    <span className="text-purple-600">WC Utilization: {report.wcUtilization.toFixed(0)}%</span>
+                    <span className="text-purple-600">Interest Cover: {report.interestCoverage !== null ? `${report.interestCoverage.toFixed(1)}x` : '—'}</span>
                   </div>
-                );
-              })}
+                </div>
+              </div>
+
+              {/* Detailed Breakdown Table */}
+              <div className="border border-slate-200 rounded-xl overflow-hidden">
+                <table className="w-full text-sm">
+                  <thead className="bg-slate-50">
+                    <tr>
+                      <th className="px-4 py-3 text-left font-semibold text-slate-600">Metric</th>
+                      <th className="px-4 py-3 text-right font-semibold text-slate-600">Value</th>
+                      <th className="px-4 py-3 text-right font-semibold text-slate-600">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    <tr>
+                      <td className="px-4 py-3 text-slate-700">Revenue</td>
+                      <td className="px-4 py-3 text-right font-medium">{formatCompactCurrency(report.revenue)}</td>
+                      <td className="px-4 py-3 text-right"><span className="text-emerald-600 font-medium">✓</span></td>
+                    </tr>
+                    <tr>
+                      <td className="px-4 py-3 text-slate-700">Expenses</td>
+                      <td className="px-4 py-3 text-right font-medium">{formatCompactCurrency(report.expenses)}</td>
+                      <td className="px-4 py-3 text-right"><span className="text-amber-600 font-medium">—</span></td>
+                    </tr>
+                    <tr>
+                      <td className="px-4 py-3 text-slate-700">Net Profit</td>
+                      <td className={`px-4 py-3 text-right font-bold ${report.profit >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>{formatCompactCurrency(report.profit)}</td>
+                      <td className="px-4 py-3 text-right">{report.profit >= 0 ? '✅ Positive' : '❌ Negative'}</td>
+                    </tr>
+                    <tr>
+                      <td className="px-4 py-3 text-slate-700">Current Ratio</td>
+                      <td className="px-4 py-3 text-right font-medium">{report.currentRatio !== null ? report.currentRatio.toFixed(2) : '—'}</td>
+                      <td className="px-4 py-3 text-right">{report.currentRatio !== null && report.currentRatio >= 1.5 ? '✅ Good' : '⚠️ Review'}</td>
+                    </tr>
+                    <tr>
+                      <td className="px-4 py-3 text-slate-700">Cash Reserve (Months)</td>
+                      <td className="px-4 py-3 text-right font-medium">{report.cashReserveMonths.toFixed(1)}</td>
+                      <td className="px-4 py-3 text-right">{report.cashReserveMonths >= 3 ? '✅ Good' : '⚠️ Low'}</td>
+                    </tr>
+                    <tr>
+                      <td className="px-4 py-3 text-slate-700">Debt to Revenue</td>
+                      <td className="px-4 py-3 text-right font-medium">{report.debtToRevenue !== null ? report.debtToRevenue.toFixed(2) : '—'}</td>
+                      <td className="px-4 py-3 text-right">{report.debtToRevenue !== null && report.debtToRevenue <= 0.5 ? '✅ Good' : '⚠️ High'}</td>
+                    </tr>
+                    <tr>
+                      <td className="px-4 py-3 text-slate-700">Interest Coverage</td>
+                      <td className="px-4 py-3 text-right font-medium">{report.interestCoverage !== null ? `${report.interestCoverage.toFixed(1)}x` : '—'}</td>
+                      <td className="px-4 py-3 text-right">{report.interestCoverage !== null && report.interestCoverage >= 3 ? '✅ Good' : '⚠️ Low'}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="text-center text-xs text-slate-400 border-t border-slate-200 pt-4">
+                Report generated on {new Date().toLocaleDateString()} at {new Date().toLocaleTimeString()} • Based on {report.totalEntries} financial entries
+              </div>
             </div>
           </div>
-        </div>
+        )}
 
-        {/* ─── Entries Table ─────────────────────────────── */}
+        {/* Entries Table */}
         <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
           <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between flex-wrap gap-3">
             <div className="flex items-center gap-3">
@@ -647,7 +996,90 @@ const Dashboard = ({ onAddClick }) => {
             </div>
           )}
         </div>
-    </div>
+      </div>
+
+      {/* ============ SCORE EXPLANATION MODAL ============ */}
+      {showScoreModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] overflow-hidden shadow-2xl">
+            <div className="px-6 py-5 border-b border-slate-200 bg-gradient-to-r from-indigo-500 to-purple-600 flex items-center justify-between">
+              <div>
+                <h3 className="font-display font-bold text-xl text-white">
+                  {getScoreExplanation(selectedScoreType)?.title || 'Score Explanation'}
+                </h3>
+                <p className="text-sm text-indigo-100 mt-1">
+                  Total: {getScoreExplanation(selectedScoreType)?.total || 0} / {getScoreExplanation(selectedScoreType)?.max || 0}
+                </p>
+              </div>
+              <button
+                onClick={() => setShowScoreModal(false)}
+                className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 text-white transition-colors hover:bg-white/25"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="overflow-y-auto p-6 max-h-[calc(90vh-120px)]">
+              <p className="text-sm text-slate-600 mb-6">
+                {getScoreExplanation(selectedScoreType)?.description || ''}
+              </p>
+
+              <div className="space-y-4">
+                {getScoreExplanation(selectedScoreType)?.details?.map((detail, index) => (
+                  <div key={index} className="border border-slate-200 rounded-xl p-4 hover:shadow-md transition-shadow">
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-slate-900">{detail.name}</span>
+                        <span className="text-xs text-slate-400">({detail.maxPoints} pts max)</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-bold text-indigo-600">{detail.points}</span>
+                        <span className="text-xs text-slate-400">/ {detail.maxPoints}</span>
+                      </div>
+                    </div>
+                    <div className="h-2 rounded-full bg-slate-100 overflow-hidden mb-2">
+                      <div 
+                        className="h-full rounded-full transition-all duration-700" 
+                        style={{ 
+                          width: `${(detail.points / detail.maxPoints) * 100}%`,
+                          backgroundColor: detail.points / detail.maxPoints >= 0.7 ? '#10b981' : 
+                                         detail.points / detail.maxPoints >= 0.4 ? '#f59e0b' : '#ef4444'
+                        }}
+                      ></div>
+                    </div>
+                    <p className="text-xs text-slate-500 mb-2">{detail.explanation}</p>
+                    <p className="text-xs text-slate-400">Current Value: <span className="font-medium text-slate-700">{detail.value}</span></p>
+                    <div className="mt-2 pt-2 border-t border-slate-100">
+                      <p className="text-[10px] text-slate-400 font-medium uppercase tracking-wider mb-1">Scoring Criteria:</p>
+                      <ul className="text-xs text-slate-500 space-y-0.5">
+                        {detail.criteria?.map((criterion, i) => (
+                          <li key={i}>• {criterion}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-6 p-4 bg-slate-50 rounded-xl border border-slate-200">
+                <p className="text-xs text-slate-500">
+                  <span className="font-semibold text-slate-700">Note:</span> Scores are calculated based on the latest financial entry data. 
+                  The scoring criteria are designed to assess financial health and liquidity position.
+                </p>
+              </div>
+            </div>
+
+            <div className="px-6 py-4 border-t border-slate-200 bg-slate-50 flex justify-end">
+              <button
+                onClick={() => setShowScoreModal(false)}
+                className="px-6 py-2 bg-indigo-600 text-white font-semibold rounded-xl hover:bg-indigo-700 transition-all shadow-sm"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </Layout>
   );
 };

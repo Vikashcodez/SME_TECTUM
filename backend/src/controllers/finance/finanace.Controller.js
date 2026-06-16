@@ -26,6 +26,7 @@ const validateFinancialData = (data) => {
   return { isValid: true };
 };
 
+// Create new financial record - NAMED EXPORT
 // Create new financial record
 export const createFinancial = async (req, res) => {
   let client;
@@ -62,45 +63,76 @@ export const createFinancial = async (req, res) => {
         dividends_paid, cash_at_beginning, cash_at_end, avg_monthly_inflows,
         avg_monthly_outflows, months_with_cash_shortage, created_by
       ) VALUES (
-        $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,
-        $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30,
-        $31, $32, $33, $34, $35, $36, $37, $38, $39, $40, $41, $42, $43, $44,
-        $45, $46, $47, $48, $49, $50, $51, $52, $53, $54, $55, $56, $57, $58, $59
+        $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 
+        $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, 
+        $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, 
+        $33, $34, $35, $36, $37, $38, $39, $40, $41, $42, 
+        $43, $44, $45, $46, $47, $48, $49, $50, $51, $52, 
+        $53, $54, $55, $56, $57, $58, $59, $60, $61
       ) RETURNING financial_id
     `;
     
     const values = [
-      financialData.company_id, financialData.fiscal_year, financialData.month, 
+      financialData.company_id,
+      financialData.fiscal_year,
+      financialData.month,
       financialData.status || 'Draft',
-      financialData.revenue || 0, financialData.expenses || 0, 
-      financialData.b2b_sales || 0, financialData.b2c_sales || 0,
+      financialData.revenue || 0,
+      financialData.expenses || 0,
+      financialData.b2b_sales || 0,
+      financialData.b2c_sales || 0,
       financialData.cash_balance || 0,
-      financialData.total_gst_liability || 0, financialData.input_tax_credit || 0, 
+      financialData.total_gst_liability || 0,
+      financialData.input_tax_credit || 0,
       financialData.monthly_gst_tax_paid || 0,
-      financialData.recv_not_due || 0, financialData.recv_less_30 || 0, 
-      financialData.recv_30_60 || 0, financialData.recv_60_90 || 0,
-      financialData.recv_90_180 || 0, financialData.recv_above_180 || 0,
-      financialData.pay_not_due || 0, financialData.pay_less_30 || 0,
-      financialData.pay_30_60 || 0, financialData.pay_60_90 || 0,
-      financialData.pay_90_180 || 0, financialData.pay_above_180 || 0,
-      financialData.current_assets || 0, financialData.current_liabilities || 0,
-      financialData.total_debt || 0, financialData.wc_utilization_used || 0,
-      financialData.working_capital_limit || 0, financialData.short_term_debt || 0,
-      financialData.equity || 0, financialData.interest_expense || 0,
-      financialData.existing_loan_amount || 0, financialData.loan_type || null,
-      financialData.emi_amount || 0, financialData.interest_rate || 0,
-      financialData.loan_tenure_months || null, financialData.emi_start_date || null,
-      financialData.loan_security_collateral || null, financialData.overdue_amount || 0,
-      financialData.credit_score || null, financialData.bank_nbfc_name || null,
-      financialData.emi_delays_last_12_months || 0, financialData.loan_restructuring_history || null,
-      financialData.rec_from_receivables || 0, financialData.paid_for_payables || 0,
-      financialData.paid_to_employees || 0, financialData.other_overheads || 0,
-      financialData.income_tax_paid || 0, financialData.purchase_of_ppe || 0,
-      financialData.sale_of_ppe || 0, financialData.share_capital_issued || 0,
-      financialData.bank_loan_repaid || 0, financialData.debentures_redeemed || 0,
-      financialData.dividends_paid || 0, financialData.cash_at_beginning || 0,
-      financialData.cash_at_end || 0, financialData.avg_monthly_inflows || 0,
-      financialData.avg_monthly_outflows || 0, financialData.months_with_cash_shortage || null,
+      financialData.recv_not_due || 0,
+      financialData.recv_less_30 || 0,
+      financialData.recv_30_60 || 0,
+      financialData.recv_60_90 || 0,
+      financialData.recv_90_180 || 0,
+      financialData.recv_above_180 || 0,
+      financialData.pay_not_due || 0,
+      financialData.pay_less_30 || 0,
+      financialData.pay_30_60 || 0,
+      financialData.pay_60_90 || 0,
+      financialData.pay_90_180 || 0,
+      financialData.pay_above_180 || 0,
+      financialData.current_assets || 0,
+      financialData.current_liabilities || 0,
+      financialData.total_debt || 0,
+      financialData.wc_utilization_used || 0,
+      financialData.working_capital_limit || 0,
+      financialData.short_term_debt || 0,
+      financialData.equity || 0,
+      financialData.interest_expense || 0,
+      financialData.existing_loan_amount || 0,
+      financialData.loan_type || null,
+      financialData.emi_amount || 0,
+      financialData.interest_rate || 0,
+      financialData.loan_tenure_months || null,
+      financialData.emi_start_date || null,
+      financialData.loan_security_collateral || null,
+      financialData.overdue_amount || 0,
+      financialData.credit_score || null,
+      financialData.bank_nbfc_name || null,
+      financialData.emi_delays_last_12_months || 0,
+      financialData.loan_restructuring_history || null,
+      financialData.rec_from_receivables || 0,
+      financialData.paid_for_payables || 0,
+      financialData.paid_to_employees || 0,
+      financialData.other_overheads || 0,
+      financialData.income_tax_paid || 0,
+      financialData.purchase_of_ppe || 0,
+      financialData.sale_of_ppe || 0,
+      financialData.share_capital_issued || 0,
+      financialData.bank_loan_repaid || 0,
+      financialData.debentures_redeemed || 0,
+      financialData.dividends_paid || 0,
+      financialData.cash_at_beginning || 0,
+      financialData.cash_at_end || 0,
+      financialData.avg_monthly_inflows || 0,
+      financialData.avg_monthly_outflows || 0,
+      financialData.months_with_cash_shortage || null,
       financialData.created_by || null
     ];
     
@@ -118,13 +150,23 @@ export const createFinancial = async (req, res) => {
             gst_tax_rate, category, product_service, hsn_sac_code
           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
         `, [
-          financialId, sale.customer_id, sale.invoice_no, sale.invoice_date,
-          sale.amount || 0, sale.outstanding_amount || 0, 
-          sale.outstanding_days || 0, sale.credit_period_days || 0,
-          sale.taxable_value || 0, sale.igst || 0, sale.cgst || 0, 
-          sale.sgst || 0, sale.cess || 0,
-          sale.gst_tax_rate, sale.category, sale.product_service,
-          sale.hsn_sac_code
+          financialId, 
+          sale.customer_id, 
+          sale.invoice_no, 
+          sale.invoice_date,
+          sale.amount || 0, 
+          sale.outstanding_amount || 0, 
+          sale.outstanding_days || 0, 
+          sale.credit_period_days || 0,
+          sale.taxable_value || 0, 
+          sale.igst || 0, 
+          sale.cgst || 0, 
+          sale.sgst || 0, 
+          sale.cess || 0,
+          sale.gst_tax_rate || null, 
+          sale.category || null, 
+          sale.product_service || null,
+          sale.hsn_sac_code || null
         ]);
       }
     }
@@ -139,10 +181,17 @@ export const createFinancial = async (req, res) => {
             place_of_supply, taxable_value, igst
           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
         `, [
-          financialId, sale.customer_id, sale.invoice_no, sale.invoice_date,
-          sale.amount || 0, sale.outstanding_amount || 0,
-          sale.outstanding_days || 0, sale.credit_period_days || 0,
-          sale.place_of_supply, sale.taxable_value || 0, sale.igst || 0
+          financialId, 
+          sale.customer_id, 
+          sale.invoice_no, 
+          sale.invoice_date,
+          sale.amount || 0, 
+          sale.outstanding_amount || 0,
+          sale.outstanding_days || 0, 
+          sale.credit_period_days || 0,
+          sale.place_of_supply || null, 
+          sale.taxable_value || 0, 
+          sale.igst || 0
         ]);
       }
     }
@@ -157,10 +206,16 @@ export const createFinancial = async (req, res) => {
             taxable_value, cgst, sgst
           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
         `, [
-          financialId, sale.customer_id, sale.place_of_supply,
-          sale.amount || 0, sale.outstanding_amount || 0,
-          sale.outstanding_days || 0, sale.credit_period_days || 0,
-          sale.taxable_value || 0, sale.cgst || 0, sale.sgst || 0
+          financialId, 
+          sale.customer_id, 
+          sale.place_of_supply || null,
+          sale.amount || 0, 
+          sale.outstanding_amount || 0,
+          sale.outstanding_days || 0, 
+          sale.credit_period_days || 0,
+          sale.taxable_value || 0, 
+          sale.cgst || 0, 
+          sale.sgst || 0
         ]);
       }
     }
@@ -175,11 +230,18 @@ export const createFinancial = async (req, res) => {
             export_value, igst, port_code, shipping_bill
           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
         `, [
-          financialId, exportSale.customer_id, exportSale.invoice_no, exportSale.invoice_date,
-          exportSale.amount || 0, exportSale.outstanding_amount || 0,
-          exportSale.outstanding_days || 0, exportSale.credit_period_days || 0,
-          exportSale.export_value || 0, exportSale.igst || 0,
-          exportSale.port_code, exportSale.shipping_bill
+          financialId, 
+          exportSale.customer_id, 
+          exportSale.invoice_no, 
+          exportSale.invoice_date,
+          exportSale.amount || 0, 
+          exportSale.outstanding_amount || 0,
+          exportSale.outstanding_days || 0, 
+          exportSale.credit_period_days || 0,
+          exportSale.export_value || 0, 
+          exportSale.igst || 0,
+          exportSale.port_code || null, 
+          exportSale.shipping_bill || null
         ]);
       }
     }
@@ -205,7 +267,10 @@ export const createFinancial = async (req, res) => {
             financial_id, gstin_no, note_no, note_date, note_value
           ) VALUES ($1, $2, $3, $4, $5)
         `, [
-          financialId, note.gstin_no, note.note_no, note.note_date,
+          financialId, 
+          note.gstin_no || null, 
+          note.note_no || null, 
+          note.note_date || null,
           note.note_value || 0
         ]);
       }
@@ -219,7 +284,9 @@ export const createFinancial = async (req, res) => {
             financial_id, customer_id, notes, gross_advance_received
           ) VALUES ($1, $2, $3, $4)
         `, [
-          financialId, advance.customer_id, advance.notes,
+          financialId, 
+          advance.customer_id, 
+          advance.notes || null,
           advance.gross_advance_received || 0
         ]);
       }
@@ -234,9 +301,14 @@ export const createFinancial = async (req, res) => {
             rate, igst, cgst, sgst
           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
         `, [
-          financialId, hsn.hsn_code, hsn.total_qty || 0,
-          hsn.total_taxable_value || 0, hsn.rate,
-          hsn.igst || 0, hsn.cgst || 0, hsn.sgst || 0
+          financialId, 
+          hsn.hsn_code || null, 
+          hsn.total_qty || 0,
+          hsn.total_taxable_value || 0, 
+          hsn.rate || null,
+          hsn.igst || 0, 
+          hsn.cgst || 0, 
+          hsn.sgst || 0
         ]);
       }
     }
@@ -270,7 +342,7 @@ export const createFinancial = async (req, res) => {
   }
 };
 
-// Get all financial records
+// Get all financial records - NAMED EXPORT
 export const getAllFinancials = async (req, res) => {
   try {
     const {
@@ -344,7 +416,7 @@ export const getAllFinancials = async (req, res) => {
   }
 };
 
-// Get single financial record by ID
+// Get single financial record by ID - NAMED EXPORT
 export const getFinancialById = async (req, res) => {
   try {
     const { id } = req.params;
@@ -404,7 +476,7 @@ export const getFinancialById = async (req, res) => {
   }
 };
 
-// Update financial record
+// Update financial record - NAMED EXPORT
 export const updateFinancial = async (req, res) => {
   let client;
   try {
@@ -495,8 +567,8 @@ export const updateFinancial = async (req, res) => {
           sale.outstanding_days || 0, sale.credit_period_days || 0,
           sale.taxable_value || 0, sale.igst || 0, sale.cgst || 0,
           sale.sgst || 0, sale.cess || 0,
-          sale.gst_tax_rate, sale.category, sale.product_service,
-          sale.hsn_sac_code
+          sale.gst_tax_rate || null, sale.category || null, sale.product_service || null,
+          sale.hsn_sac_code || null
         ]);
       }
     }
@@ -514,7 +586,7 @@ export const updateFinancial = async (req, res) => {
           id, sale.customer_id, sale.invoice_no, sale.invoice_date,
           sale.amount || 0, sale.outstanding_amount || 0,
           sale.outstanding_days || 0, sale.credit_period_days || 0,
-          sale.place_of_supply, sale.taxable_value || 0, sale.igst || 0
+          sale.place_of_supply || null, sale.taxable_value || 0, sale.igst || 0
         ]);
       }
     }
@@ -529,7 +601,7 @@ export const updateFinancial = async (req, res) => {
             taxable_value, cgst, sgst
           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
         `, [
-          id, sale.customer_id, sale.place_of_supply,
+          id, sale.customer_id, sale.place_of_supply || null,
           sale.amount || 0, sale.outstanding_amount || 0,
           sale.outstanding_days || 0, sale.credit_period_days || 0,
           sale.taxable_value || 0, sale.cgst || 0, sale.sgst || 0
@@ -551,7 +623,7 @@ export const updateFinancial = async (req, res) => {
           exportSale.amount || 0, exportSale.outstanding_amount || 0,
           exportSale.outstanding_days || 0, exportSale.credit_period_days || 0,
           exportSale.export_value || 0, exportSale.igst || 0,
-          exportSale.port_code, exportSale.shipping_bill
+          exportSale.port_code || null, exportSale.shipping_bill || null
         ]);
       }
     }
@@ -579,7 +651,7 @@ export const updateFinancial = async (req, res) => {
             financial_id, gstin_no, note_no, note_date, note_value
           ) VALUES ($1, $2, $3, $4, $5)
         `, [
-          id, note.gstin_no, note.note_no, note.note_date,
+          id, note.gstin_no || null, note.note_no || null, note.note_date || null,
           note.note_value || 0
         ]);
       }
@@ -593,7 +665,7 @@ export const updateFinancial = async (req, res) => {
             financial_id, customer_id, notes, gross_advance_received
           ) VALUES ($1, $2, $3, $4)
         `, [
-          id, advance.customer_id, advance.notes,
+          id, advance.customer_id, advance.notes || null,
           advance.gross_advance_received || 0
         ]);
       }
@@ -608,8 +680,8 @@ export const updateFinancial = async (req, res) => {
             rate, igst, cgst, sgst
           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
         `, [
-          id, hsn.hsn_code, hsn.total_qty || 0,
-          hsn.total_taxable_value || 0, hsn.rate,
+          id, hsn.hsn_code || null, hsn.total_qty || 0,
+          hsn.total_taxable_value || 0, hsn.rate || null,
           hsn.igst || 0, hsn.cgst || 0, hsn.sgst || 0
         ]);
       }
@@ -645,7 +717,7 @@ export const updateFinancial = async (req, res) => {
   }
 };
 
-// Delete financial record
+// Delete financial record - NAMED EXPORT
 export const deleteFinancial = async (req, res) => {
   let client;
   try {
@@ -680,7 +752,7 @@ export const deleteFinancial = async (req, res) => {
   }
 };
 
-// Get financial records by company
+// Get financial records by company - NAMED EXPORT
 export const getFinancialsByCompany = async (req, res) => {
   try {
     const { companyId } = req.params;
@@ -730,7 +802,7 @@ export const getFinancialsByCompany = async (req, res) => {
   }
 };
 
-// Get financial summary for a company
+// Get financial summary for a company - NAMED EXPORT
 export const getFinancialSummary = async (req, res) => {
   try {
     const { companyId } = req.params;
@@ -770,7 +842,7 @@ export const getFinancialSummary = async (req, res) => {
   }
 };
 
-// Bulk delete financial records
+// Bulk delete financial records - NAMED EXPORT
 export const bulkDeleteFinancials = async (req, res) => {
   let client;
   try {
@@ -804,7 +876,7 @@ export const bulkDeleteFinancials = async (req, res) => {
   }
 };
 
-// Get GST data for a specific financial record
+// Get GST data for a specific financial record - NAMED EXPORT
 export const getGSTDataByFinancialId = async (req, res) => {
   try {
     const { id } = req.params;
