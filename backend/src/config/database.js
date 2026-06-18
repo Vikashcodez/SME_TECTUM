@@ -559,6 +559,30 @@ CREATE TABLE IF NOT EXISTS supplier_transactions (
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     );
 `);
+// supplier raw material transactions table
+await pool.query(`
+CREATE TABLE IF NOT EXISTS supplier_raw_material_transactions (
+    raw_material_transaction_id SERIAL PRIMARY KEY,
+    transaction_id INTEGER NOT NULL REFERENCES supplier_transactions(transaction_id) ON DELETE CASCADE,
+    raw_material_id INTEGER NOT NULL REFERENCES supplier_raw_materials(raw_material_id) ON DELETE CASCADE,
+    quantity NUMERIC(18,2) DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+`);
+
+// // raw material inventory table
+// await pool.query(`
+// CREATE TABLE IF NOT EXISTS raw_material_inventory (
+//     inventory_id SERIAL PRIMARY KEY,
+//     raw_material_id INTEGER NOT NULL REFERENCES supplier_raw_materials(raw_material_id) ON DELETE CASCADE,
+//     company_id INTEGER NOT NULL REFERENCES company(company_id) ON DELETE CASCADE,
+//     stock_quantity NUMERIC(18,2) DEFAULT 0,
+//     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+//     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+// );
+// `);
+
 //supplier creditor ageing table
 await pool.query(`
 CREATE TABLE IF NOT EXISTS supplier_creditor_ageing (
@@ -570,7 +594,8 @@ CREATE TABLE IF NOT EXISTS supplier_creditor_ageing (
     years_2_to_3 NUMERIC(18,2) DEFAULT 0,
     above_3_years NUMERIC(18,2) DEFAULT 0,
     total_creditors_payable NUMERIC(18,2) DEFAULT 0,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 `);
 

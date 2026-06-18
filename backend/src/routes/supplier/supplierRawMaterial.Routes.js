@@ -21,7 +21,7 @@ supplierRawMaterialRouter.post('/:supplier_id/raw-materials/bulk', createBulkRaw
 supplierRawMaterialRouter.get('/', getAllRawMaterials);
 supplierRawMaterialRouter.get('/search', searchRawMaterials);
 supplierRawMaterialRouter.get('/:id', getRawMaterialById);
-supplierRawMaterialRouter.get('/:supplier_id/raw-materials', getRawMaterialsBySupplierId);
+supplierRawMaterialRouter.get('/:supplier_id', getRawMaterialsBySupplierId);
 supplierRawMaterialRouter.get('/:supplier_id/raw-materials/paginated', getRawMaterialsBySupplierIdPaginated);
 supplierRawMaterialRouter.get('/:supplier_id/raw-materials/count', getRawMaterialCountBySupplier);
 supplierRawMaterialRouter.put('/:id', updateRawMaterial);
