@@ -46,7 +46,7 @@ export const createMonthlyEntry = async (req, res) => {
             supplier_financial_stability,
             status,
             created_by,
-            transactions = [], // Array of supplier transactions
+            transactions = [], // Array of supplier transactions with raw materials
             creditor_ageing = null // Single creditor ageing object
         } = req.body;
 
@@ -123,6 +123,8 @@ export const createMonthlyEntry = async (req, res) => {
 
         // Insert supplier transactions if provided
         const insertedTransactions = [];
+        const insertedRawMaterialTransactions = [];
+
         if (transactions && transactions.length > 0) {
             const transactionQuery = `
                 INSERT INTO supplier_transactions (
@@ -130,6 +132,13 @@ export const createMonthlyEntry = async (req, res) => {
                     paid_amount, payment_date, outstanding_amount,
                     delivery_delay, price_change
                 ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+                RETURNING *
+            `;
+
+            const rawMaterialTransactionQuery = `
+                INSERT INTO supplier_raw_material_transactions (
+                    transaction_id, raw_material_id, quantity
+                ) VALUES ($1, $2, $3)
                 RETURNING *
             `;
 
@@ -142,7 +151,8 @@ export const createMonthlyEntry = async (req, res) => {
                     payment_date,
                     outstanding_amount,
                     delivery_delay,
-                    price_change
+                    price_change,
+                    raw_materials = [] // Array of raw material objects with id and quantity
                 } = transaction;
 
                 // Validation for required fields
@@ -150,6 +160,7 @@ export const createMonthlyEntry = async (req, res) => {
                     throw new Error('Supplier ID is required for each transaction');
                 }
 
+                // Insert supplier transaction
                 const transactionValues = [
                     supplierEntryId,
                     supplier_id,
@@ -163,7 +174,42 @@ export const createMonthlyEntry = async (req, res) => {
                 ];
 
                 const transactionResult = await client.query(transactionQuery, transactionValues);
-                insertedTransactions.push(transactionResult.rows[0]);
+                const insertedTransaction = transactionResult.rows[0];
+                insertedTransactions.push(insertedTransaction);
+
+                // Insert raw material transactions if provided
+                if (raw_materials && raw_materials.length > 0) {
+                    // Validate raw materials
+                    for (const rawMaterial of raw_materials) {
+                        if (!rawMaterial.raw_material_id) {
+                            throw new Error('Raw material ID is required for each raw material');
+                        }
+                        if (rawMaterial.quantity === undefined || rawMaterial.quantity === null) {
+                            throw new Error('Quantity is required for each raw material');
+                        }
+
+                        // Check if raw material belongs to the supplier
+                        const checkRawMaterial = await client.query(
+                            `SELECT raw_material_id 
+                             FROM supplier_raw_materials 
+                             WHERE raw_material_id = $1 AND supplier_id = $2`,
+                            [rawMaterial.raw_material_id, supplier_id]
+                        );
+
+                        if (checkRawMaterial.rows.length === 0) {
+                            throw new Error(`Raw material ID ${rawMaterial.raw_material_id} does not belong to supplier ${supplier_id}`);
+                        }
+
+                        const rawMaterialValues = [
+                            insertedTransaction.transaction_id,
+                            rawMaterial.raw_material_id,
+                            rawMaterial.quantity || 0
+                        ];
+
+                        const rawMaterialResult = await client.query(rawMaterialTransactionQuery, rawMaterialValues);
+                        insertedRawMaterialTransactions.push(rawMaterialResult.rows[0]);
+                    }
+                }
             }
         }
 
@@ -207,10 +253,11 @@ export const createMonthlyEntry = async (req, res) => {
 
         res.status(201).json({
             success: true,
-            message: 'Monthly supplier entry created successfully with transactions and ageing',
+            message: 'Monthly supplier entry created successfully with transactions, raw materials, and ageing',
             data: {
                 monthly_entry: mainResult.rows[0],
                 transactions: insertedTransactions,
+                raw_material_transactions: insertedRawMaterialTransactions,
                 creditor_ageing: insertedAgeing
             }
         });

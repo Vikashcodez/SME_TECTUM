@@ -37,6 +37,9 @@ const IconCheck = () => (
 const IconExternalLink = () => (
   <svg className="w-3.5 h-3.5 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" /></svg>
 );
+const IconPackage = () => (
+  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" /></svg>
+);
 
 // --- Reusable Input Classes ---
 const inputClass = "w-full px-4 py-2.5 border border-gray-300 rounded-xl bg-white text-gray-900 text-sm focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-emerald-500 focus:border-emerald-500 transition-all shadow-sm";
@@ -56,9 +59,145 @@ function ToggleSwitch({ label, checked, onChange }) {
   );
 }
 
+// --- Raw Material Selection Component ---
+function RawMaterialSelector({ supplierId, selectedMaterials, onMaterialsChange }) {
+  const [rawMaterials, setRawMaterials] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const fetchRawMaterials = async () => {
+      // If no supplierId or it's empty string, reset and return
+      if (!supplierId || supplierId === "") {
+        setRawMaterials([]);
+        // Clear selected materials when supplier is deselected
+        if (selectedMaterials.length > 0) {
+          onMaterialsChange([]);
+        }
+        return;
+      }
+
+      setLoading(true);
+      setError("");
+      
+      try {
+        const res = await axios.get(`${BaseUrl}/supplier-raw-materials/${supplierId}/raw-materials/paginated`);
+        
+        if (res?.data?.success) {
+          setRawMaterials(res.data.data.raw_materials || []);
+        } else {
+          setError(res?.data?.message || 'Failed to load raw materials');
+          setRawMaterials([]);
+        }
+      } catch (err) {
+        console.error('Error fetching raw materials:', err);
+        setError('Failed to load raw materials');
+        setRawMaterials([]);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchRawMaterials();
+  }, [supplierId]); // Remove selectedMaterials from dependencies to avoid infinite loop
+
+  const toggleMaterial = (material) => {
+    const exists = selectedMaterials.find(m => m.raw_material_id === material.raw_material_id);
+    
+    if (exists) {
+      onMaterialsChange(selectedMaterials.filter(m => m.raw_material_id !== material.raw_material_id));
+    } else {
+      onMaterialsChange([...selectedMaterials, { 
+        raw_material_id: material.raw_material_id, 
+        quantity: 0,
+        raw_material_name: material.raw_material_name,
+        hsn_code: material.hsn_code
+      }]);
+    }
+  };
+
+  const updateQuantity = (materialId, quantity) => {
+    onMaterialsChange(selectedMaterials.map(m => 
+      m.raw_material_id === materialId ? { ...m, quantity: parseFloat(quantity) || 0 } : m
+    ));
+  };
+
+  if (!supplierId || supplierId === "") {
+    return null;
+  }
+
+  return (
+    <div className="mt-4 pt-4 border-t border-gray-100">
+      <div className="flex items-center gap-2 mb-3">
+        <IconPackage />
+        <span className="text-sm font-semibold text-gray-700">Raw Materials</span>
+        {loading && <span className="text-xs text-gray-400 ml-2">Loading...</span>}
+        {error && <span className="text-xs text-red-500 ml-2">{error}</span>}
+      </div>
+
+      {rawMaterials.length === 0 && !loading && (
+        <p className="text-sm text-gray-400 italic">No raw materials available for this supplier.</p>
+      )}
+
+      <div className="space-y-2">
+        {rawMaterials.map((material) => {
+          const selected = selectedMaterials.find(m => m.raw_material_id === material.raw_material_id);
+          return (
+            <div key={material.raw_material_id} className="flex items-center gap-3 bg-gray-50 rounded-lg p-3 hover:bg-gray-100 transition-colors">
+              <input
+                type="checkbox"
+                checked={!!selected}
+                onChange={() => toggleMaterial(material)}
+                className="w-4 h-4 text-emerald-600 rounded border-gray-300 focus:ring-emerald-500"
+              />
+              <div className="flex-1">
+                <span className="text-sm font-medium text-gray-800">{material.raw_material_name}</span>
+                {material.hsn_code && (
+                  <span className="text-xs text-gray-400 ml-2">HSN: {material.hsn_code}</span>
+                )}
+              </div>
+              {selected && (
+                <div className="flex items-center gap-2">
+                  <label className="text-xs text-gray-500">Qty:</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="0"
+                    value={selected.quantity}
+                    onChange={(e) => updateQuantity(material.raw_material_id, e.target.value)}
+                    className="w-20 px-2 py-1 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
+                  />
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 // --- Transaction Block Component ---
 function TransactionBlock({ idx, onRemove, data, setData, suppliers }) {
-  const handleChange = (field, value) => setData({ ...data, [field]: value });
+  const handleChange = (field, value) => {
+    setData({ ...data, [field]: value });
+  };
+  
+  const handleRawMaterialsChange = (materials) => {
+    setData({ ...data, raw_materials: materials });
+  };
+
+  // Handle supplier selection
+  const handleSupplierChange = (e) => {
+    const value = e.target.value;
+    // Store as string for display, but we'll convert to number in payload
+    setData({ 
+      ...data, 
+      supplierId: value,
+      raw_materials: [] // Reset raw materials when supplier changes
+    });
+  };
 
   return (
     <div className="bg-white border border-gray-200 rounded-xl p-5 mb-4 shadow-sm hover:border-gray-300 transition-colors">
@@ -79,37 +218,90 @@ function TransactionBlock({ idx, onRemove, data, setData, suppliers }) {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-x-5 gap-y-4 mb-5">
         <div className="md:col-span-2">
           <label className={labelClass}>Supplier Name</label>
-          <select className={inputClass} value={data.supplierId} onChange={(e) => handleChange('supplierId', e.target.value)}>
+          <select 
+            className={inputClass} 
+            value={data.supplierId || ""} 
+            onChange={handleSupplierChange}
+          >
             <option value="">Select supplier from master</option>
-            {suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+            {suppliers.map(s => (
+              <option key={s.id} value={String(s.id)}>
+                {s.name}
+              </option>
+            ))}
           </select>
         </div>
         <div>
           <label className={labelClass}>Purchase Value (₹)</label>
-          <input type="number" placeholder="0.00" className={inputClass} value={data.purchaseValue} onChange={(e) => handleChange('purchaseValue', e.target.value)} />
+          <input 
+            type="number" 
+            placeholder="0.00" 
+            className={inputClass} 
+            value={data.purchaseValue || ""} 
+            onChange={(e) => handleChange('purchaseValue', e.target.value)} 
+          />
         </div>
         <div>
           <label className={labelClass}>Invoice Date</label>
-          <input type="date" className={inputClass} value={data.invoiceDate} onChange={(e) => handleChange('invoiceDate', e.target.value)} />
+          <input 
+            type="date" 
+            className={inputClass} 
+            value={data.invoiceDate || ""} 
+            onChange={(e) => handleChange('invoiceDate', e.target.value)} 
+          />
         </div>
         <div>
           <label className={labelClass}>Paid Amount (₹)</label>
-          <input type="number" placeholder="0.00" className={inputClass} value={data.paidAmount} onChange={(e) => handleChange('paidAmount', e.target.value)} />
+          <input 
+            type="number" 
+            placeholder="0.00" 
+            className={inputClass} 
+            value={data.paidAmount || ""} 
+            onChange={(e) => handleChange('paidAmount', e.target.value)} 
+          />
         </div>
         <div>
           <label className={labelClass}>Payment Date</label>
-          <input type="date" className={inputClass} value={data.paymentDate} onChange={(e) => handleChange('paymentDate', e.target.value)} />
+          <input 
+            type="date" 
+            className={inputClass} 
+            value={data.paymentDate || ""} 
+            onChange={(e) => handleChange('paymentDate', e.target.value)} 
+          />
         </div>
         <div>
           <label className={labelClass}>Outstanding Amount (₹)</label>
-          <input type="number" placeholder="0.00" className={inputClass} value={data.outstandingAmount} onChange={(e) => handleChange('outstandingAmount', e.target.value)} />
+          <input 
+            type="number" 
+            placeholder="0.00" 
+            className={inputClass} 
+            value={data.outstandingAmount || ""} 
+            onChange={(e) => handleChange('outstandingAmount', e.target.value)} 
+          />
         </div>
       </div>
 
       <div className="border-t border-gray-100 pt-4 grid grid-cols-1 md:grid-cols-2 gap-x-8">
-        <ToggleSwitch label="Delivery Delay?" checked={data.deliveryDelay} onChange={(e) => handleChange('deliveryDelay', e.target.checked)} />
-        <ToggleSwitch label="Price Change?" checked={data.priceChange} onChange={(e) => handleChange('priceChange', e.target.checked)} />
+        <ToggleSwitch 
+          label="Delivery Delay?" 
+          checked={data.deliveryDelay || false} 
+          onChange={(e) => handleChange('deliveryDelay', e.target.checked)} 
+        />
+        <ToggleSwitch 
+          label="Price Change?" 
+          checked={data.priceChange || false} 
+          onChange={(e) => handleChange('priceChange', e.target.checked)} 
+        />
       </div>
+
+      {/* Raw Materials Selector - Only show if supplier is selected */}
+      {data.supplierId && data.supplierId !== "" && (
+        <RawMaterialSelector
+          supplierId={data.supplierId}
+          selectedMaterials={data.raw_materials || []}
+          onMaterialsChange={handleRawMaterialsChange}
+        />
+      )}
     </div>
   );
 }
@@ -137,7 +329,18 @@ export function EntryPage() {
 
   // State for supplier_transactions array
   const [txns, setTxns] = useState([
-    { id: Date.now(), supplierId: "", purchaseValue: "", invoiceDate: "", paidAmount: "", paymentDate: "", outstandingAmount: "", deliveryDelay: false, priceChange: false }
+    { 
+      id: Date.now(), 
+      supplierId: "", 
+      purchaseValue: "", 
+      invoiceDate: "", 
+      paidAmount: "", 
+      paymentDate: "", 
+      outstandingAmount: "", 
+      deliveryDelay: false, 
+      priceChange: false,
+      raw_materials: []
+    }
   ]);
 
   // State for supplier_creditor_ageing
@@ -182,7 +385,16 @@ export function EntryPage() {
 
   const addTransaction = () => {
     setTxns([...txns, { 
-      id: Date.now(), supplierId: "", purchaseValue: "", invoiceDate: "", paidAmount: "", paymentDate: "", outstandingAmount: "", deliveryDelay: false, priceChange: false 
+      id: Date.now(), 
+      supplierId: "", 
+      purchaseValue: "", 
+      invoiceDate: "", 
+      paidAmount: "", 
+      paymentDate: "", 
+      outstandingAmount: "", 
+      deliveryDelay: false, 
+      priceChange: false,
+      raw_materials: []
     }]);
   };
 
@@ -195,42 +407,57 @@ export function EntryPage() {
       "July", "August", "September", "October", "November", "December"
     ].indexOf(entryMeta.month) + 1;
 
+    // Calculate total creditors payable from ageing data
+    const totalCreditorsPayable = [
+      parseFloat(ageing.lessThan6m) || 0,
+      parseFloat(ageing.m6to1y) || 0,
+      parseFloat(ageing.y1to2) || 0,
+      parseFloat(ageing.y2to3) || 0,
+      parseFloat(ageing.above3y) || 0
+    ].reduce((sum, val) => sum + val, 0);
+
     return {
-      company_id: companyId,
+      company_id: parseInt(companyId),
       entry_month: monthIndex,
-      entry_year: Number(entryMeta.year),
-      total_purchase: Number(entryMeta.totalPurchase) || 0,
-      supplier_ontime_delivery_percent: Number(entryMeta.onTimeDelivery) || 0,
+      entry_year: parseInt(entryMeta.year),
+      total_purchase: parseFloat(entryMeta.totalPurchase) || 0,
+      supplier_ontime_delivery_percent: parseFloat(entryMeta.onTimeDelivery) || 0,
       alternate_suppliers_available: entryMeta.alternateSuppliers,
       payment_discipline: entryMeta.paymentDiscipline,
       price_volatility: entryMeta.priceVolatility,
       geographic_concentration: entryMeta.geographicConcentration,
-      import_dependency_percent: Number(entryMeta.importDependency) || 0,
-      lead_time_variability_days: Number(entryMeta.leadTimeVariability) || 0,
+      import_dependency_percent: parseFloat(entryMeta.importDependency) || 0,
+      lead_time_variability_days: parseFloat(entryMeta.leadTimeVariability) || 0,
       emergency_backup_plan: entryMeta.emergencyBackup,
       supplier_financial_stability: entryMeta.financialStability,
-      status,
-      created_by: createdBy,
+      status: status || entryMeta.status || 'Draft',
+      created_by: createdBy ? parseInt(createdBy) : null,
       transactions: txns
-        .filter((txn) => txn.supplierId)
+        .filter((txn) => txn.supplierId && txn.supplierId !== "")
         .map((txn) => ({
-          supplier_id: Number(txn.supplierId),
-          purchase_value: Number(txn.purchaseValue) || 0,
+          supplier_id: parseInt(txn.supplierId),
+          purchase_value: parseFloat(txn.purchaseValue) || 0,
           invoice_date: txn.invoiceDate || null,
-          paid_amount: Number(txn.paidAmount) || 0,
+          paid_amount: parseFloat(txn.paidAmount) || 0,
           payment_date: txn.paymentDate || null,
-          outstanding_amount: Number(txn.outstandingAmount) || 0,
-          delivery_delay: txn.deliveryDelay,
-          price_change: txn.priceChange,
+          outstanding_amount: parseFloat(txn.outstandingAmount) || 0,
+          delivery_delay: txn.deliveryDelay || false,
+          price_change: txn.priceChange || false,
+          raw_materials: (txn.raw_materials || [])
+            .filter(m => m.raw_material_id && m.quantity > 0)
+            .map(m => ({
+              raw_material_id: parseInt(m.raw_material_id),
+              quantity: parseFloat(m.quantity) || 0
+            }))
         })),
       creditor_ageing: {
-        less_than_6m: Number(ageing.lessThan6m) || 0,
-        months_6_to_1_year: Number(ageing.m6to1y) || 0,
-        years_1_to_2: Number(ageing.y1to2) || 0,
-        years_2_to_3: Number(ageing.y2to3) || 0,
-        above_3_years: Number(ageing.above3y) || 0,
-        total_creditors_payable: totalPayable,
-      },
+        less_than_6m: parseFloat(ageing.lessThan6m) || 0,
+        months_6_to_1_year: parseFloat(ageing.m6to1y) || 0,
+        years_1_to_2: parseFloat(ageing.y1to2) || 0,
+        years_2_to_3: parseFloat(ageing.y2to3) || 0,
+        above_3_years: parseFloat(ageing.above3y) || 0,
+        total_creditors_payable: totalCreditorsPayable
+      }
     };
   };
 
@@ -240,10 +467,20 @@ export function EntryPage() {
       return;
     }
 
+    // Validate that at least one transaction has a supplier
+    const hasValidTransaction = txns.some(txn => txn.supplierId && txn.supplierId !== "");
+    if (!hasValidTransaction) {
+      setError('At least one supplier transaction is required.');
+      return;
+    }
+
     try {
       setSaving(true);
       setError('');
       const payload = buildPayload(status);
+      
+      console.log('Payload being sent:', JSON.stringify(payload, null, 2)); // For debugging
+
       const res = await axios.post(`${BaseUrl}/monthly-supplier-entry`, payload);
 
       if (res?.data?.success) {
@@ -264,7 +501,6 @@ export function EntryPage() {
   };
 
   const handleSubmit = () => saveEntry('Submitted');
-
   const handleDraft = () => saveEntry('Draft');
 
   return (
@@ -316,10 +552,18 @@ export function EntryPage() {
         <div className="flex items-center gap-3 mb-6">
           <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center"><IconTruck /></div>
           <span className="font-bold text-gray-900 text-lg">Supplier Details</span>
+          <span className="text-xs text-gray-400 ml-2">(Select supplier to add raw materials)</span>
         </div>
         
         {txns.map((txn) => (
-          <TransactionBlock key={txn.id} idx={txns.indexOf(txn)} onRemove={() => removeTransaction(txn.id)} data={txn} setData={(data) => updateTransaction(txn.id, data)} suppliers={suppliers} />
+          <TransactionBlock 
+            key={txn.id} 
+            idx={txns.indexOf(txn)} 
+            onRemove={() => removeTransaction(txn.id)} 
+            data={txn} 
+            setData={(data) => updateTransaction(txn.id, data)} 
+            suppliers={suppliers} 
+          />
         ))}
 
         <button onClick={addTransaction} className="w-full py-3.5 border-2 border-dashed border-gray-300 hover:border-emerald-400 rounded-xl bg-white hover:bg-emerald-50/50 text-gray-600 hover:text-emerald-700 font-semibold transition-colors flex items-center justify-center text-sm">
