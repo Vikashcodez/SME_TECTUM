@@ -484,8 +484,37 @@ CREATE TABLE IF NOT EXISTS gst_documents_issued (
 );
 `);
 
+//  Inventory Module
+//supplier Raw Material table
+await pool.query(`
+CREATE TABLE IF NOT EXISTS raw_materials_master (
+    raw_material_id SERIAL PRIMARY KEY,
+    raw_material_name VARCHAR(255) NOT NULL,
+    hsn_code VARCHAR(50),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+`);
+
+//raw matrial  inventory table
+await pool.query(`
+CREATE TABLE IF NOT EXISTS raw_material_inventory (
+    inventory_id SERIAL PRIMARY KEY,
+    company_id INTEGER NOT NULL REFERENCES company(company_id) ON DELETE CASCADE,
+    material_id INTEGER NOT NULL REFERENCES raw_materials_master(raw_material_id) ON DELETE CASCADE,
+    raw_material_name VARCHAR(255) NOT NULL,
+    hsn_code VARCHAR(50),
+    stock_quantity NUMERIC(18,2) DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+`);
+
+
 //Supplier Modules (4 tables - master, monthly entry, transactions, creditor ageing)
 //supplier mastet table
+
+
 await pool.query(`
 CREATE TABLE IF NOT EXISTS suppliers_master (
     supplier_id SERIAL PRIMARY KEY,
@@ -506,17 +535,6 @@ CREATE TABLE IF NOT EXISTS suppliers_master (
 );
 `);
 
-//supplier Raw Material table
-await pool.query(`
-CREATE TABLE IF NOT EXISTS supplier_raw_materials (
-    raw_material_id SERIAL PRIMARY KEY,
-    supplier_id INTEGER NOT NULL REFERENCES suppliers_master(supplier_id) ON DELETE CASCADE,
-    raw_material_name VARCHAR(255) NOT NULL,
-    hsn_code VARCHAR(50),
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-`);
 
 
 //monthly supplier entry table
@@ -564,7 +582,7 @@ await pool.query(`
 CREATE TABLE IF NOT EXISTS supplier_raw_material_transactions (
     raw_material_transaction_id SERIAL PRIMARY KEY,
     transaction_id INTEGER NOT NULL REFERENCES supplier_transactions(transaction_id) ON DELETE CASCADE,
-    raw_material_id INTEGER NOT NULL REFERENCES supplier_raw_materials(raw_material_id) ON DELETE CASCADE,
+    raw_material_id INTEGER NOT NULL REFERENCES raw_materials_master(raw_material_id) ON DELETE CASCADE,
     quantity NUMERIC(18,2) DEFAULT 0,
     is_added_inventory BOOLEAN DEFAULT FALSE,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -588,20 +606,6 @@ CREATE TABLE IF NOT EXISTS supplier_creditor_ageing (
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 `);
-
-//raw matrial  inventory table
-await pool.query(`
-CREATE TABLE IF NOT EXISTS raw_material_inventory (
-    inventory_id SERIAL PRIMARY KEY,
-    company_id INTEGER NOT NULL REFERENCES company(company_id) ON DELETE CASCADE,
-    raw_material_name VARCHAR(255) NOT NULL,
-    hsn_code VARCHAR(50),
-    stock_quantity NUMERIC(18,2) DEFAULT 0,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-`);
-
 
 
 //Operations Module 
