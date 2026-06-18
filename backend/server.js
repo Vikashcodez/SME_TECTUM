@@ -13,7 +13,8 @@ import monthlyProductionRouter from './src/routes/operations/monthlyProduction.R
 import inventorySupplyRouter from './src/routes/operations/inventorySupply.Routes.js';
 import oemReadinessRouter from './src/routes/deliveryPerformace/oemReadiness.Routes.js';
 import customerRouter from './src/routes/customer.Routes.js';
-import supplierRawMaterialRouter from './src/routes/supplier/supplierRawMaterial.Routes.js'
+import rawMaterialRouter from './src/routes/RawMaterials/rawMaterial.Routes.js';
+
 
 
 
@@ -39,7 +40,8 @@ app.use('/api/monthly-production', monthlyProductionRouter);
 app.use('/api/inventory-supply', inventorySupplyRouter);
 app.use('/api/oem-readiness', oemReadinessRouter);
 app.use('/api/customers', customerRouter); 
-app.use('/api/supplier-raw-materials', supplierRawMaterialRouter); 
+app.use('/api/raw-materials', rawMaterialRouter);
+
 
 // Health check route
 app.get('/health', (req, res) => {

@@ -485,6 +485,7 @@ CREATE TABLE IF NOT EXISTS gst_documents_issued (
 `);
 
 //  Inventory Module
+
 //supplier Raw Material table
 await pool.query(`
 CREATE TABLE IF NOT EXISTS raw_materials_master (
