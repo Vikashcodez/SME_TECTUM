@@ -492,6 +492,7 @@ CREATE TABLE IF NOT EXISTS suppliers_master (
     company_id INTEGER NOT NULL REFERENCES company(company_id) ON DELETE CASCADE,
     supplier_name VARCHAR(255) NOT NULL,
     gstin VARCHAR(15),
+    pan VARCHAR(10),
     contact_person VARCHAR(255),
     phone VARCHAR(20),
     email VARCHAR(150),
@@ -499,10 +500,25 @@ CREATE TABLE IF NOT EXISTS suppliers_master (
     city VARCHAR(100),
     state VARCHAR(100),
     country VARCHAR(100),
+    password VARCHAR(255) NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 `);
+
+//supplier Raw Material table
+await pool.query(`
+CREATE TABLE IF NOT EXISTS supplier_raw_materials (
+    raw_material_id SERIAL PRIMARY KEY,
+    supplier_id INTEGER NOT NULL REFERENCES suppliers_master(supplier_id) ON DELETE CASCADE,
+    raw_material_name VARCHAR(255) NOT NULL,
+    hsn_code VARCHAR(50),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+`);
+
+
 //monthly supplier entry table
 await pool.query(`
 CREATE TABLE IF NOT EXISTS monthly_supplier_entries (
