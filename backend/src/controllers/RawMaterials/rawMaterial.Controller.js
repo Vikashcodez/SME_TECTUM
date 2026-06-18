@@ -99,13 +99,25 @@ export const searchRawMaterials = async (req, res) => {
 
 export const createRawMaterial = async (req, res) => {
     try {
-        const { raw_material_name, hsn_code } = req.body;
+        const { 
+            raw_material_name, 
+            hsn_code, 
+            company_id,
+            minimum_stock_level = 0 
+        } = req.body;
         
         // Validation
         if (!raw_material_name) {
             return res.status(400).json({
                 success: false,
                 message: 'Raw material name is required'
+            });
+        }
+
+        if (!company_id) {
+            return res.status(400).json({
+                success: false,
+                message: 'Company ID is required'
             });
         }
         
@@ -123,20 +135,71 @@ export const createRawMaterial = async (req, res) => {
             });
         }
         
-        // Insert new raw material
-        const result = await pool.query(
-            `INSERT INTO raw_materials_master (raw_material_name, hsn_code)
-             VALUES ($1, $2)
-             RETURNING raw_material_id, raw_material_name, hsn_code, 
-                        created_at, updated_at`,
-            [raw_material_name, hsn_code || null]
+        // Check if company exists
+        const companyCheck = await pool.query(
+            `SELECT company_id FROM company WHERE company_id = $1`,
+            [company_id]
         );
         
-        res.status(201).json({
-            success: true,
-            message: 'Raw material created successfully',
-            data: result.rows[0]
-        });
+        if (companyCheck.rows.length === 0) {
+            return res.status(404).json({
+                success: false,
+                message: 'Company not found'
+            });
+        }
+        
+        // Begin transaction
+        await pool.query('BEGIN');
+        
+        try {
+            // Insert into raw_materials_master
+            const materialResult = await pool.query(
+                `INSERT INTO raw_materials_master (raw_material_name, hsn_code)
+                 VALUES ($1, $2)
+                 RETURNING raw_material_id, raw_material_name, hsn_code, 
+                           created_at, updated_at`,
+                [raw_material_name, hsn_code || null]
+            );
+            
+            const materialData = materialResult.rows[0];
+            
+            // Insert into raw_material_inventory
+            const inventoryResult = await pool.query(
+                `INSERT INTO raw_material_inventory 
+                 (company_id, material_id, raw_material_name, hsn_code, 
+                  stock_quantity, minimum_stock_level)
+                 VALUES ($1, $2, $3, $4, $5, $6)
+                 RETURNING inventory_id, company_id, material_id, 
+                           raw_material_name, hsn_code, stock_quantity, 
+                           minimum_stock_level, created_at, updated_at`,
+                [
+                    company_id, 
+                    materialData.raw_material_id, 
+                    materialData.raw_material_name, 
+                    materialData.hsn_code,
+                    0, // stock_quantity default 0
+                    minimum_stock_level || 0
+                ]
+            );
+            
+            // Commit transaction
+            await pool.query('COMMIT');
+            
+            res.status(201).json({
+                success: true,
+                message: 'Raw material created successfully with inventory',
+                data: {
+                    material: materialData,
+                    inventory: inventoryResult.rows[0]
+                }
+            });
+            
+        } catch (error) {
+            // Rollback transaction on error
+            await pool.query('ROLLBACK');
+            throw error;
+        }
+        
     } catch (error) {
         console.error('Error creating raw material:', error);
         res.status(500).json({
