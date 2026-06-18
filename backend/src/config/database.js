@@ -506,6 +506,7 @@ CREATE TABLE IF NOT EXISTS raw_material_inventory (
     raw_material_name VARCHAR(255) NOT NULL,
     hsn_code VARCHAR(50),
     stock_quantity NUMERIC(18,2) DEFAULT 0,
+    minimum_stock_level NUMERIC(18,2) DEFAULT 0,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
