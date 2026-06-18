@@ -64,6 +64,7 @@ const initialState = {
 const EntryModal = ({ isOpen = true, onClose, pageMode = false }) => {
   const navigate = useNavigate();
   const { user } = useContext(AuthContext);
+  console.log('Authenticated user:', user.company_id);
   const [currentStep, setCurrentStep] = useState(1);
   const [formData, setFormData] = useState(initialState);
   const [loading, setLoading] = useState(false);

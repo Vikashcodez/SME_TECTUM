@@ -30,6 +30,7 @@ import StatutoryFilingTracker from './Pages/Compliance/PFfillingForm';
 import ESIFilingsForm from './Pages/Compliance/ESIfilling';
 import LicensesEnvironment from './Pages/Compliance/TdsForms';
 import CustomerMasterForm from './Pages/Supplier/customerMaster';
+import RawMaterialManagement from './Pages/rawMaterials/rawMaterialMaster';
 
 const FinanceEntryPage = () => {
   const navigate = useNavigate();
@@ -277,6 +278,17 @@ const App = () => {
               <ProtectedRoute>
                 <Layout title="Customer Master">
                   <CustomerMasterForm/>
+                </Layout>
+              </ProtectedRoute>
+            }
+          /> 
+
+           <Route
+            path="/raw-material-master"
+            element={
+              <ProtectedRoute>
+                <Layout title="Raw Material Master">
+                  <RawMaterialManagement/>
                 </Layout>
               </ProtectedRoute>
             }
