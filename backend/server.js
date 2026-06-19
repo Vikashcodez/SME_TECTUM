@@ -14,6 +14,7 @@ import inventorySupplyRouter from './src/routes/operations/inventorySupply.Route
 import oemReadinessRouter from './src/routes/deliveryPerformace/oemReadiness.Routes.js';
 import customerRouter from './src/routes/customer.Routes.js';
 import rawMaterialRouter from './src/routes/RawMaterials/rawMaterial.Routes.js';
+import rawMaterialInventoryRouter from './src/routes/RawMaterials/rawMaterialInventory.Routes.js';
 
 
 
@@ -41,6 +42,7 @@ app.use('/api/inventory-supply', inventorySupplyRouter);
 app.use('/api/oem-readiness', oemReadinessRouter);
 app.use('/api/customers', customerRouter); 
 app.use('/api/raw-materials', rawMaterialRouter);
+app.use('/api/raw-material-inventory', rawMaterialInventoryRouter);
 
 
 // Health check route
