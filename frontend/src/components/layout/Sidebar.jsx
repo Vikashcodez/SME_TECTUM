@@ -26,6 +26,15 @@ const Sidebar = ({ isOpen, onClose }) => {
         { name: 'Inventory & Supply Management', icon: <MdDashboard />, path: '/inventory-supply-management' }
       ]
     },
+     {
+      name: 'Raw Materials',
+      icon: <MdDashboard />,
+      submenu: [
+         { name: 'Raw Materials Master', icon: <MdDashboard />, path: '/raw-material-master' },
+       // { name: 'OEM Readiness Management', icon: <MdDashboard />, path: '/oem-readiness-management' }
+        
+      ]
+    },
     {
       name: 'Delivery & Performance',
       icon: <MdDashboard />,
