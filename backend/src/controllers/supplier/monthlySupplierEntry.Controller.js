@@ -124,6 +124,7 @@ export const createMonthlyEntry = async (req, res) => {
         // Insert supplier transactions if provided
         const insertedTransactions = [];
         const insertedRawMaterialTransactions = [];
+        const inventoryUpdates = [];
 
         if (transactions && transactions.length > 0) {
             const transactionQuery = `
@@ -160,6 +161,15 @@ export const createMonthlyEntry = async (req, res) => {
                     throw new Error('Supplier ID is required for each transaction');
                 }
 
+                // Check if supplier exists
+                const supplierCheck = await client.query(
+                    'SELECT supplier_id FROM suppliers_master WHERE supplier_id = $1',
+                    [supplier_id]
+                );
+                if (supplierCheck.rows.length === 0) {
+                    throw new Error(`Supplier with ID ${supplier_id} does not exist`);
+                }
+
                 // Insert supplier transaction
                 const transactionValues = [
                     supplierEntryId,
@@ -188,16 +198,14 @@ export const createMonthlyEntry = async (req, res) => {
                             throw new Error('Quantity is required for each raw material');
                         }
 
-                        // Check if raw material belongs to the supplier
-                        const checkRawMaterial = await client.query(
-                            `SELECT raw_material_id 
-                             FROM supplier_raw_materials 
-                             WHERE raw_material_id = $1 AND supplier_id = $2`,
-                            [rawMaterial.raw_material_id, supplier_id]
+                        // Check if raw material exists in master table
+                        const rawMaterialCheck = await client.query(
+                            'SELECT raw_material_id, raw_material_name, hsn_code FROM raw_materials_master WHERE raw_material_id = $1',
+                            [rawMaterial.raw_material_id]
                         );
 
-                        if (checkRawMaterial.rows.length === 0) {
-                            throw new Error(`Raw material ID ${rawMaterial.raw_material_id} does not belong to supplier ${supplier_id}`);
+                        if (rawMaterialCheck.rows.length === 0) {
+                            throw new Error(`Raw material ID ${rawMaterial.raw_material_id} does not exist in master`);
                         }
 
                         const rawMaterialValues = [
@@ -208,6 +216,73 @@ export const createMonthlyEntry = async (req, res) => {
 
                         const rawMaterialResult = await client.query(rawMaterialTransactionQuery, rawMaterialValues);
                         insertedRawMaterialTransactions.push(rawMaterialResult.rows[0]);
+
+                        // Update inventory - add stock
+                        // Check if inventory record exists for this company and material
+                        const inventoryCheck = await client.query(
+                            `SELECT inventory_id, stock_quantity 
+                             FROM raw_material_inventory 
+                             WHERE company_id = $1 AND material_id = $2`,
+                            [company_id, rawMaterial.raw_material_id]
+                        );
+
+                        if (inventoryCheck.rows.length > 0) {
+                            // Update existing inventory
+                            const currentStock = parseFloat(inventoryCheck.rows[0].stock_quantity) || 0;
+                            const addQuantity = parseFloat(rawMaterial.quantity) || 0;
+                            const newStock = currentStock + addQuantity;
+
+                            const updateInventoryQuery = `
+                                UPDATE raw_material_inventory 
+                                SET stock_quantity = $1, updated_at = CURRENT_TIMESTAMP
+                                WHERE inventory_id = $2
+                                RETURNING *
+                            `;
+
+                            const updateResult = await client.query(updateInventoryQuery, [
+                                newStock,
+                                inventoryCheck.rows[0].inventory_id
+                            ]);
+
+                            inventoryUpdates.push({
+                                material_id: rawMaterial.raw_material_id,
+                                old_stock: currentStock,
+                                added_quantity: addQuantity,
+                                new_stock: newStock,
+                                action: 'updated'
+                            });
+                        } else {
+                            // Create new inventory record
+                            const materialData = rawMaterialCheck.rows[0];
+                            const insertInventoryQuery = `
+                                INSERT INTO raw_material_inventory (
+                                    company_id, 
+                                    material_id, 
+                                    raw_material_name, 
+                                    hsn_code, 
+                                    stock_quantity,
+                                    minimum_stock_level
+                                ) VALUES ($1, $2, $3, $4, $5, $6)
+                                RETURNING *
+                            `;
+
+                            const insertResult = await client.query(insertInventoryQuery, [
+                                company_id,
+                                rawMaterial.raw_material_id,
+                                materialData.raw_material_name,
+                                materialData.hsn_code,
+                                rawMaterial.quantity || 0,
+                                0 // Default minimum stock level
+                            ]);
+
+                            inventoryUpdates.push({
+                                material_id: rawMaterial.raw_material_id,
+                                old_stock: 0,
+                                added_quantity: rawMaterial.quantity || 0,
+                                new_stock: rawMaterial.quantity || 0,
+                                action: 'created'
+                            });
+                        }
                     }
                 }
             }
@@ -258,7 +333,8 @@ export const createMonthlyEntry = async (req, res) => {
                 monthly_entry: mainResult.rows[0],
                 transactions: insertedTransactions,
                 raw_material_transactions: insertedRawMaterialTransactions,
-                creditor_ageing: insertedAgeing
+                creditor_ageing: insertedAgeing,
+                inventory_updates: inventoryUpdates // Include inventory updates in response
             }
         });
 

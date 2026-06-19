@@ -61,45 +61,35 @@ function ToggleSwitch({ label, checked, onChange }) {
 
 // --- Raw Material Selection Component ---
 function RawMaterialSelector({ supplierId, selectedMaterials, onMaterialsChange }) {
-  const [rawMaterials, setRawMaterials] = useState([]);
+  const [allRawMaterials, setAllRawMaterials] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    const fetchRawMaterials = async () => {
-      // If no supplierId or it's empty string, reset and return
-      if (!supplierId || supplierId === "") {
-        setRawMaterials([]);
-        // Clear selected materials when supplier is deselected
-        if (selectedMaterials.length > 0) {
-          onMaterialsChange([]);
-        }
-        return;
-      }
-
+    const fetchAllRawMaterials = async () => {
       setLoading(true);
       setError("");
       
       try {
-        const res = await axios.get(`${BaseUrl}/supplier-raw-materials/${supplierId}/raw-materials/paginated`);
+        const res = await axios.get(`${BaseUrl}/raw-materials`);
         
         if (res?.data?.success) {
-          setRawMaterials(res.data.data.raw_materials || []);
+          setAllRawMaterials(res.data.data || []);
         } else {
           setError(res?.data?.message || 'Failed to load raw materials');
-          setRawMaterials([]);
+          setAllRawMaterials([]);
         }
       } catch (err) {
         console.error('Error fetching raw materials:', err);
         setError('Failed to load raw materials');
-        setRawMaterials([]);
+        setAllRawMaterials([]);
       } finally {
         setLoading(false);
       }
     };
 
-    fetchRawMaterials();
-  }, [supplierId]); // Remove selectedMaterials from dependencies to avoid infinite loop
+    fetchAllRawMaterials();
+  }, []); // Only fetch once when component mounts
 
   const toggleMaterial = (material) => {
     const exists = selectedMaterials.find(m => m.raw_material_id === material.raw_material_id);
@@ -122,8 +112,17 @@ function RawMaterialSelector({ supplierId, selectedMaterials, onMaterialsChange 
     ));
   };
 
+  // If no supplier is selected, show a message
   if (!supplierId || supplierId === "") {
-    return null;
+    return (
+      <div className="mt-4 pt-4 border-t border-gray-100">
+        <div className="flex items-center gap-2 mb-3">
+          <IconPackage />
+          <span className="text-sm font-semibold text-gray-700">Raw Materials</span>
+        </div>
+        <p className="text-sm text-gray-400 italic">Please select a supplier first to add raw materials.</p>
+      </div>
+    );
   }
 
   return (
@@ -135,12 +134,12 @@ function RawMaterialSelector({ supplierId, selectedMaterials, onMaterialsChange 
         {error && <span className="text-xs text-red-500 ml-2">{error}</span>}
       </div>
 
-      {rawMaterials.length === 0 && !loading && (
-        <p className="text-sm text-gray-400 italic">No raw materials available for this supplier.</p>
+      {allRawMaterials.length === 0 && !loading && (
+        <p className="text-sm text-gray-400 italic">No raw materials available in the system.</p>
       )}
 
-      <div className="space-y-2">
-        {rawMaterials.map((material) => {
+      <div className="space-y-2 max-h-60 overflow-y-auto pr-2">
+        {allRawMaterials.map((material) => {
           const selected = selectedMaterials.find(m => m.raw_material_id === material.raw_material_id);
           return (
             <div key={material.raw_material_id} className="flex items-center gap-3 bg-gray-50 rounded-lg p-3 hover:bg-gray-100 transition-colors">
