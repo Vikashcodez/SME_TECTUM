@@ -609,6 +609,23 @@ CREATE TABLE IF NOT EXISTS supplier_creditor_ageing (
 );
 `);
 
+//Products Module
+
+//product master table
+await pool.query(`
+CREATE TABLE IF NOT EXISTS products_master (
+    product_id SERIAL PRIMARY KEY,
+    company_id INTEGER NOT NULL REFERENCES company(company_id) ON DELETE CASCADE,
+    product_name VARCHAR(255) NOT NULL,
+    product_description TEXT,
+    product_images JSONB,
+    hsn_code VARCHAR(50),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+`);
+
+
 
 //Operations Module 
 
