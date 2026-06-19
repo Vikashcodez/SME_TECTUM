@@ -25,18 +25,6 @@ const IconCheck = () => (
   </svg>
 );
 
-const IconPlus = () => (
-  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-  </svg>
-);
-
-const IconTrash = () => (
-  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-  </svg>
-);
-
 // --- Reusable Input Class ---
 const inputClass = "w-full px-4 py-2.5 border border-gray-300 rounded-xl bg-white text-gray-900 text-sm focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-teal-500 focus:border-teal-500 transition-all shadow-sm";
 const labelClass = "text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5 block";
@@ -62,34 +50,8 @@ export function MasterPage() {
     confirmPassword: ""
   });
 
-  const [rawMaterials, setRawMaterials] = useState([
-    { raw_material_name: "", hsn_code: "" }
-  ]);
-
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-
-  // Handle raw material field changes
-  const handleRawMaterialChange = (index, field, value) => {
-    const updated = [...rawMaterials];
-    updated[index][field] = value;
-    setRawMaterials(updated);
-  };
-
-  // Add new raw material row
-  const addRawMaterial = () => {
-    setRawMaterials([...rawMaterials, { raw_material_name: "", hsn_code: "" }]);
-  };
-
-  // Remove raw material row
-  const removeRawMaterial = (index) => {
-    if (rawMaterials.length === 1) {
-      setRawMaterials([{ raw_material_name: "", hsn_code: "" }]);
-    } else {
-      const updated = rawMaterials.filter((_, i) => i !== index);
-      setRawMaterials(updated);
-    }
-  };
 
   // Validate form
   const validateForm = () => {
@@ -134,19 +96,20 @@ export function MasterPage() {
     setLoading(true);
 
     try {
-      // Filter out empty raw materials
-      const filteredRawMaterials = rawMaterials.filter(
-        item => item.raw_material_name && item.raw_material_name.trim() !== ""
-      );
-
       const payload = { 
-        ...form, 
         company_id: companyId,
-        raw_materials: filteredRawMaterials
+        supplier_name: form.supplier_name,
+        gstin: form.gstin || null,
+        pan: form.pan || null,
+        contact_person: form.contact_person || null,
+        phone: form.phone || null,
+        email: form.email || null,
+        address: form.address || null,
+        city: form.city || null,
+        state: form.state || null,
+        country: form.country || null,
+        password: form.password
       };
-
-      // Remove confirmPassword from payload
-      delete payload.confirmPassword;
 
       const res = await axios.post(`${BaseUrl}/supplier-master`, payload);
       
@@ -167,7 +130,6 @@ export function MasterPage() {
           password: "",
           confirmPassword: ""
         });
-        setRawMaterials([{ raw_material_name: "", hsn_code: "" }]);
         
         // Navigate with success message
         navigate("/hub", { 
@@ -248,6 +210,7 @@ export function MasterPage() {
               className={inputClass}
               maxLength="15"
             />
+            <p className="text-xs text-gray-400 mt-1">15 characters (optional)</p>
           </div>
           
           <div>
@@ -260,6 +223,7 @@ export function MasterPage() {
               className={inputClass}
               maxLength="10"
             />
+            <p className="text-xs text-gray-400 mt-1">10 characters (optional)</p>
           </div>
           
           <div>
@@ -358,6 +322,7 @@ export function MasterPage() {
                 required
                 minLength="6"
               />
+              <p className="text-xs text-gray-400 mt-1">Minimum 6 characters</p>
             </div>
             
             <div>
@@ -372,61 +337,6 @@ export function MasterPage() {
               />
             </div>
           </div>
-        </div>
-
-        {/* Raw Materials Section */}
-        <div className="mt-6 pt-6 border-t border-gray-100">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-3">
-              <div className="w-2 h-2 rounded-full bg-teal-500"></div>
-              <span className="font-semibold text-gray-900">Raw Materials</span>
-              <span className="text-xs text-gray-400 font-medium">(Optional)</span>
-            </div>
-            <button 
-              onClick={addRawMaterial}
-              className="flex items-center gap-1.5 text-sm font-medium text-teal-600 hover:text-teal-700 bg-teal-50 hover:bg-teal-100 px-3 py-1.5 rounded-lg transition-colors"
-            >
-              <IconPlus /> Add Material
-            </button>
-          </div>
-
-          {rawMaterials.map((material, index) => (
-            <div key={index} className="grid grid-cols-1 md:grid-cols-12 gap-3 mb-3 bg-gray-50 p-4 rounded-xl">
-              <div className="md:col-span-7">
-                <input 
-                  type="text" 
-                  placeholder="Raw material name" 
-                  value={material.raw_material_name} 
-                  onChange={(e) => handleRawMaterialChange(index, 'raw_material_name', e.target.value)} 
-                  className={`${inputClass} bg-white`}
-                />
-              </div>
-              <div className="md:col-span-4">
-                <input 
-                  type="text" 
-                  placeholder="HSN Code (optional)" 
-                  value={material.hsn_code} 
-                  onChange={(e) => handleRawMaterialChange(index, 'hsn_code', e.target.value)} 
-                  className={`${inputClass} bg-white`}
-                />
-              </div>
-              <div className="md:col-span-1 flex items-center">
-                <button 
-                  onClick={() => removeRawMaterial(index)}
-                  className="w-full md:w-auto p-2.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors"
-                  title="Remove material"
-                >
-                  <IconTrash />
-                </button>
-              </div>
-            </div>
-          ))}
-
-          {rawMaterials.length === 0 && (
-            <div className="text-center py-6 text-gray-400 text-sm">
-              No raw materials added. Click "Add Material" to add.
-            </div>
-          )}
         </div>
       </div>
 

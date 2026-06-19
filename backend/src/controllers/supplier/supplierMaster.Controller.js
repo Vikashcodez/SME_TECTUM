@@ -1,5 +1,5 @@
 import pool from '../../config/database.js';
-import bcrypt from 'bcrypt'; // Make sure to install: npm install bcrypt
+import bcrypt from 'bcrypt';
 
 // Create a new supplier
 export const createSupplier = async (req, res) => {
@@ -16,8 +16,7 @@ export const createSupplier = async (req, res) => {
             city,
             state,
             country,
-            password,
-            raw_materials // Array of raw material objects or strings
+            password
         } = req.body;
 
         // Validate required fields
@@ -67,52 +66,12 @@ export const createSupplier = async (req, res) => {
             const supplierResult = await client.query(supplierQuery, supplierValues);
             const supplier = supplierResult.rows[0];
 
-            // Insert raw materials if provided
-            let rawMaterialsInserted = [];
-            if (raw_materials && Array.isArray(raw_materials) && raw_materials.length > 0) {
-                const rawMaterialQuery = `
-                    INSERT INTO supplier_raw_materials (
-                        supplier_id, raw_material_name, hsn_code
-                    ) VALUES ($1, $2, $3)
-                    RETURNING raw_material_id, raw_material_name, hsn_code, created_at
-                `;
-
-                for (const material of raw_materials) {
-                    let materialName, hsnCode;
-                    
-                    // Handle both string and object formats
-                    if (typeof material === 'string') {
-                        materialName = material;
-                        hsnCode = null;
-                    } else if (typeof material === 'object') {
-                        materialName = material.raw_material_name || material.name;
-                        hsnCode = material.hsn_code || material.hsnCode || null;
-                    } else {
-                        continue; // Skip invalid entries
-                    }
-
-                    if (!materialName) continue;
-
-                    const materialValues = [
-                        supplier.supplier_id,
-                        materialName,
-                        hsnCode
-                    ];
-
-                    const materialResult = await client.query(rawMaterialQuery, materialValues);
-                    rawMaterialsInserted.push(materialResult.rows[0]);
-                }
-            }
-
             await client.query('COMMIT');
 
             res.status(201).json({
                 success: true,
-                message: 'Supplier created successfully with raw materials',
-                data: {
-                    supplier: supplier,
-                    raw_materials: rawMaterialsInserted
-                }
+                message: 'Supplier created successfully',
+                data: supplier
             });
 
         } catch (error) {
@@ -152,10 +111,8 @@ export const getAllSuppliers = async (req, res) => {
         let query = `
             SELECT s.supplier_id, s.company_id, s.supplier_name, s.gstin, s.pan,
                    s.contact_person, s.phone, s.email, s.address, s.city, 
-                   s.state, s.country, s.created_at, s.updated_at,
-                   c.company_name 
+                   s.state, s.country, s.created_at, s.updated_at
             FROM suppliers_master s
-            LEFT JOIN company c ON s.company_id = c.company_id
         `;
         let values = [];
         let countQuery = 'SELECT COUNT(*) FROM suppliers_master';
@@ -210,10 +167,8 @@ export const getSupplierById = async (req, res) => {
         const query = `
             SELECT s.supplier_id, s.company_id, s.supplier_name, s.gstin, s.pan,
                    s.contact_person, s.phone, s.email, s.address, s.city, 
-                   s.state, s.country, s.created_at, s.updated_at,
-                   c.company_name 
+                   s.state, s.country, s.created_at, s.updated_at
             FROM suppliers_master s
-            LEFT JOIN company c ON s.company_id = c.company_id
             WHERE s.supplier_id = $1
         `;
 
@@ -325,7 +280,7 @@ export const updateSupplier = async (req, res) => {
 
         updates.push(`updated_at = CURRENT_TIMESTAMP`);
 
-        if (updates.length === 1) {
+        if (updates.length === 0) {
             return res.status(400).json({
                 success: false,
                 message: 'No fields to update'
@@ -428,10 +383,8 @@ export const searchSuppliers = async (req, res) => {
         let query = `
             SELECT s.supplier_id, s.company_id, s.supplier_name, s.gstin, s.pan,
                    s.contact_person, s.phone, s.email, s.address, s.city, 
-                   s.state, s.country, s.created_at, s.updated_at,
-                   c.company_name 
+                   s.state, s.country, s.created_at, s.updated_at
             FROM suppliers_master s
-            LEFT JOIN company c ON s.company_id = c.company_id
             WHERE 
                 s.supplier_name ILIKE $1 OR
                 s.gstin ILIKE $1 OR
@@ -476,10 +429,8 @@ export const getSuppliersByCompanyId = async (req, res) => {
         const query = `
             SELECT s.supplier_id, s.company_id, s.supplier_name, s.gstin, s.pan,
                    s.contact_person, s.phone, s.email, s.address, s.city, 
-                   s.state, s.country, s.created_at, s.updated_at,
-                   c.company_name
+                   s.state, s.country, s.created_at, s.updated_at
             FROM suppliers_master s
-            LEFT JOIN company c ON s.company_id = c.company_id
             WHERE s.company_id = $1
             ORDER BY s.supplier_name
         `;
@@ -501,60 +452,62 @@ export const getSuppliersByCompanyId = async (req, res) => {
     }
 };
 
-// Supplier login (additional utility function)
-// export const supplierLogin = async (req, res) => {
-//     try {
-//         const { email, password } = req.body;
+// Supplier login (additional function)
+export const supplierLogin = async (req, res) => {
+    try {
+        const { email, password } = req.body;
 
-//         if (!email || !password) {
-//             return res.status(400).json({
-//                 success: false,
-//                 message: 'Email and password are required'
-//             });
-//         }
+        if (!email || !password) {
+            return res.status(400).json({
+                success: false,
+                message: 'Email and password are required'
+            });
+        }
 
-//         const query = `
-//             SELECT s.*, c.company_name 
-//             FROM suppliers_master s
-//             LEFT JOIN company c ON s.company_id = c.company_id
-//             WHERE s.email = $1
-//         `;
-
-//         const result = await pool.query(query, [email]);
-
-//         if (result.rows.length === 0) {
-//             return res.status(401).json({
-//                 success: false,
-//                 message: 'Invalid email or password'
-//             });
-//         }
-
-//         const supplier = result.rows[0];
+        // Get supplier with password
+        const query = `
+            SELECT supplier_id, company_id, supplier_name, email, password,
+                   gstin, pan, contact_person, phone, address, city, state, country
+            FROM suppliers_master
+            WHERE email = $1
+        `;
         
-//         // Compare password
-//         const isPasswordValid = await bcrypt.compare(password, supplier.password);
+        const result = await pool.query(query, [email]);
+
+        if (result.rows.length === 0) {
+            return res.status(401).json({
+                success: false,
+                message: 'Invalid email or password'
+            });
+        }
+
+        const supplier = result.rows[0];
+
+        // Compare password
+        const isPasswordValid = await bcrypt.compare(password, supplier.password);
         
-//         if (!isPasswordValid) {
-//             return res.status(401).json({
-//                 success: false,
-//                 message: 'Invalid email or password'
-//             });
-//         }
+        if (!isPasswordValid) {
+            return res.status(401).json({
+                success: false,
+                message: 'Invalid email or password'
+            });
+        }
 
-//         // Remove password from response
-//         delete supplier.password;
+        // Remove password from response
+        delete supplier.password;
 
-//         res.status(200).json({
-//             success: true,
-//             message: 'Login successful',
-//             data: supplier
-//         });
-//     } catch (error) {
-//         console.error('Error during supplier login:', error);
-//         res.status(500).json({
-//             success: false,
-//             message: 'Internal server error',
-//             error: error.message
-//         });
-//     }
-// };
+        res.status(200).json({
+            success: true,
+            message: 'Login successful',
+            data: supplier
+        });
+
+    } catch (error) {
+        console.error('Error in supplier login:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Internal server error',
+            error: error.message
+        });
+    }
+};
