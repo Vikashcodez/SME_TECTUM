@@ -31,7 +31,7 @@ const Sidebar = ({ isOpen, onClose }) => {
       icon: <MdDashboard />,
       submenu: [
          { name: 'Raw Materials Master', icon: <MdDashboard />, path: '/raw-material-master' },
-       // { name: 'OEM Readiness Management', icon: <MdDashboard />, path: '/oem-readiness-management' }
+         { name: 'Raw Material Inventory', icon: <MdDashboard />, path: '/raw-material-inventory' },
         
       ]
     },

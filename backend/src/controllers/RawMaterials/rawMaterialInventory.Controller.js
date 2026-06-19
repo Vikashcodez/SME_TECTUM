@@ -1,4 +1,4 @@
-import pool from '../../config/database.js';
+import pool from '../../config/database.js'; // Adjust the path based on your project structure
 
 // ============ DISPLAY ALL INVENTORY ============
 
@@ -19,8 +19,7 @@ export const getAllInventory = async (req, res) => {
                 rmi.minimum_stock_level,
                 rmi.created_at,
                 rmi.updated_at,
-                c.company_name AS company_name,
-                c.company_code AS company_code
+                c.company_name
              FROM raw_material_inventory rmi
              LEFT JOIN company c ON rmi.company_id = c.company_id
              ORDER BY rmi.inventory_id DESC`
@@ -73,7 +72,7 @@ export const getInventoryByCompany = async (req, res) => {
             });
         }
         
-        // Get inventory by company
+        // Get inventory by company - Removed company_code
         const result = await pool.query(
             `SELECT 
                 rmi.inventory_id,
@@ -88,9 +87,7 @@ export const getInventoryByCompany = async (req, res) => {
                 rmm.raw_material_id AS master_material_id,
                 rmm.created_at AS material_created_at,
                 rmm.updated_at AS material_updated_at,
-                c.company_name,
-                c.company_code,
-                c.company_email
+                c.company_name
              FROM raw_material_inventory rmi
              LEFT JOIN raw_materials_master rmm ON rmi.material_id = rmm.raw_material_id
              LEFT JOIN company c ON rmi.company_id = c.company_id
@@ -130,7 +127,7 @@ export const getInventoryByCompany = async (req, res) => {
     }
 };
 
-// ============ DISPLAY BY MATERIAL ID (Optional) ============
+// ============ DISPLAY BY MATERIAL ID ============
 
 /**
  * Get inventory by material ID
@@ -158,8 +155,7 @@ export const getInventoryByMaterial = async (req, res) => {
                 rmi.minimum_stock_level,
                 rmi.created_at,
                 rmi.updated_at,
-                c.company_name,
-                c.company_code
+                c.company_name
              FROM raw_material_inventory rmi
              LEFT JOIN company c ON rmi.company_id = c.company_id
              WHERE rmi.material_id = $1`,
@@ -252,8 +248,7 @@ export const getFilteredInventory = async (req, res) => {
                 rmi.minimum_stock_level,
                 rmi.created_at,
                 rmi.updated_at,
-                c.company_name,
-                c.company_code
+                c.company_name
             FROM raw_material_inventory rmi
             LEFT JOIN company c ON rmi.company_id = c.company_id
             WHERE 1=1

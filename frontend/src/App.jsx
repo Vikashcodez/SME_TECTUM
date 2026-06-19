@@ -31,6 +31,7 @@ import ESIFilingsForm from './Pages/Compliance/ESIfilling';
 import LicensesEnvironment from './Pages/Compliance/TdsForms';
 import CustomerMasterForm from './Pages/Supplier/customerMaster';
 import RawMaterialManagement from './Pages/rawMaterials/rawMaterialMaster';
+import RawMaterialInventory from './Pages/rawMaterials/rawMaterialInventory';
 
 const FinanceEntryPage = () => {
   const navigate = useNavigate();
@@ -289,6 +290,17 @@ const App = () => {
               <ProtectedRoute>
                 <Layout title="Raw Material Master">
                   <RawMaterialManagement/>
+                </Layout>
+              </ProtectedRoute>
+            }
+          /> 
+
+           <Route
+            path="/raw-material-inventory"
+            element={
+              <ProtectedRoute>
+                <Layout title="Raw Material Inventory">
+                  <RawMaterialInventory />
                 </Layout>
               </ProtectedRoute>
             }
