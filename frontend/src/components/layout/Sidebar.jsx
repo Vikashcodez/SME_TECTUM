@@ -32,6 +32,7 @@ const Sidebar = ({ isOpen, onClose }) => {
       submenu: [
          { name: 'Raw Materials Master', icon: <MdDashboard />, path: '/raw-material-master' },
          { name: 'Raw Material Inventory', icon: <MdDashboard />, path: '/raw-material-inventory' },
+         { name: 'Product Master', icon: <MdDashboard />, path: '/product-master' }
         
       ]
     },

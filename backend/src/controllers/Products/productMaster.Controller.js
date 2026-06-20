@@ -147,11 +147,9 @@ export const getAllProducts = async (req, res) => {
                 pm.hsn_code,
                 pm.created_at,
                 pm.updated_at,
-                c.company_name,
-                COUNT(DISTINCT pi.inventory_id) as total_inventory
+                c.company_name
             FROM products_master pm
             LEFT JOIN company c ON pm.company_id = c.company_id
-            LEFT JOIN product_inventory pi ON pm.product_id = pi.product_id
             WHERE 1=1
         `;
         
@@ -172,9 +170,7 @@ export const getAllProducts = async (req, res) => {
             paramCount++;
         }
         
-        query += ` GROUP BY pm.product_id, pm.company_id, pm.product_name, pm.product_description, 
-                          pm.product_images, pm.hsn_code, pm.created_at, pm.updated_at, c.company_name
-                   ORDER BY pm.product_id DESC`;
+        query += ` ORDER BY pm.product_id DESC`;
         
         const result = await pool.query(query, params);
         
@@ -217,8 +213,7 @@ export const getProductById = async (req, res) => {
                 pm.hsn_code,
                 pm.created_at,
                 pm.updated_at,
-                c.company_name,
-                c.company_code
+                c.company_name
              FROM products_master pm
              LEFT JOIN company c ON pm.company_id = c.company_id
              WHERE pm.product_id = $1`,
@@ -425,7 +420,7 @@ export const deleteProduct = async (req, res) => {
             });
         }
         
-        // Delete product (cascade will handle inventory)
+        // Delete product
         await pool.query(
             `DELETE FROM products_master WHERE product_id = $1`,
             [id]
