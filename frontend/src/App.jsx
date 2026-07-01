@@ -33,6 +33,7 @@ import CustomerMasterForm from './Pages/Supplier/customerMaster';
 import RawMaterialManagement from './Pages/rawMaterials/rawMaterialMaster';
 import RawMaterialInventory from './Pages/rawMaterials/rawMaterialInventory';
 import ProductManagement from './Pages/rawMaterials/productMaster';
+import ComplianceManagement from './Pages/Compliance/ComplianceManagement';
 
 const FinanceEntryPage = () => {
   const navigate = useNavigate();
@@ -224,7 +225,7 @@ const App = () => {
             element={
               <ProtectedRoute>
                 <Layout title="PF Filing">
-                  <StatutoryFilingTracker />
+                  <ComplianceManagement />
                 </Layout>
               </ProtectedRoute>
             }

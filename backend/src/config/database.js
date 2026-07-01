@@ -754,9 +754,9 @@ await pool.query(`
 `);
 
 
+// Compliance Module
 
-
-// // Monthly Compliance entry table
+// Monthly Compliance entry table
 await pool.query(`
     CREATE TABLE IF NOT EXISTS monthly_compliance_entries (
     compliance_id SERIAL PRIMARY KEY,
