@@ -823,18 +823,20 @@ await pool.query(`
 );
 `);
 
-// //TDS Quarterly Returns
-// await pool.query(`
-//     CREATE TABLE IF NOT EXISTS tds_quarterly_returns (
-//     tds_return_id SERIAL PRIMARY KEY,
-//     quarter VARCHAR(20) NOT NULL,
-//     form24q_due_date DATE,
-//     form24q_filed_date DATE,
-//     form26q_due_date DATE,
-//     form26q_filed_date DATE,
-//     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-// );
-// `);
+//TDS Quarterly Returns
+await pool.query(`
+    CREATE TABLE IF NOT EXISTS tds_quarterly_returns (
+    tds_return_id SERIAL PRIMARY KEY,
+    quarter VARCHAR(20) NOT NULL,
+    form24q_due_date DATE,
+    form24q_filed_date DATE,
+    form26q_due_date DATE,
+    form26q_filed_date DATE,
+    form24q_tds_amount NUMERIC(15,2) DEFAULT 0,
+    form26q_tds_amount NUMERIC(15,2) DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+`);
 
 
 // //Licenses & Certifications
