@@ -8,9 +8,9 @@ import {
 
 const ESIfillingRouter = express.Router();
 
-ESIfillingRouter.post('/esi-filing', createESIFiling);
-ESIfillingRouter.put('/esi-filing/:id', updateESIFiling);
-ESIfillingRouter.get('/esi-filing/:id', getESIFilingById);
-ESIfillingRouter.get('/esi-filings', getAllESIFilings);
+ESIfillingRouter.post('/', createESIFiling);
+ESIfillingRouter.put('/:id', updateESIFiling);
+ESIfillingRouter.get('/:id', getESIFilingById);
+ESIfillingRouter.get('/', getAllESIFilings);
 
 export default ESIfillingRouter;

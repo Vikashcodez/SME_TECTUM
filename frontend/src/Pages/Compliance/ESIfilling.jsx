@@ -1,648 +1,767 @@
-import React, { useContext, useState, useEffect } from 'react';
+// ESIFilingManagement.jsx
+import React, { useState, useEffect, useContext } from 'react';
+import axios from 'axios';
 import { 
+  Plus, 
+  Edit, 
+  Eye, 
   Save, 
-  Trash2,
+  X, 
+  AlertCircle, 
   CheckCircle,
-  AlertCircle,
+  Search,
   Calendar,
-  DollarSign,
-  Building,
-  Download,
-  Upload,
-  X,
-  TrendingUp,
   FileText,
+  DollarSign,
   Clock,
-  Heart
+  Check,
+  RefreshCw,
+  TrendingUp,
+  TrendingDown,
+  PieChart,
+  Building,
+  Shield
 } from 'lucide-react';
+
 import { AuthContext } from '../../context/AuthContext';
 
-const BaseUrl = 'http://localhost:5000/api';
+const API_URL = 'http://localhost:5000/api/esi-filing';
 
-const ESIFilingsForm = () => {
-  const { user } = useContext(AuthContext);
-  const companyId = user?.company_id ?? user?.companyId ?? null;
-  const createdBy = user?.id ?? user?.user_id ?? null;
-
+const ESIFilingManagement = () => {
+  // State for entries list
+  const [entries, setEntries] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
-  const [entries, setEntries] = useState({});
-  const [editingCell, setEditingCell] = useState(null);
-  const [showBulkModal, setShowBulkModal] = useState(false);
-  const [bulkData, setBulkData] = useState('');
-
-  // Months array for financial year
-  const months = [
-    'April', 'May', 'June', 'July', 'August', 'September',
-    'October', 'November', 'December', 'January', 'February', 'March'
-  ];
-
-  const monthNumbers = {
-    'April': 4, 'May': 5, 'June': 6, 'July': 7, 'August': 8, 'September': 9,
-    'October': 10, 'November': 11, 'December': 12, 'January': 1, 'February': 2, 'March': 3
-  };
-
-  const getFinancialYear = (year) => {
-    return `${year}-${year + 1}`;
-  };
-
-  // Calculate due date (15th of next month)
-  const calculateDueDate = (month, year) => {
-    let dueMonth = monthNumbers[month] + 1;
-    let dueYear = year;
-    
-    if (dueMonth > 12) {
-      dueMonth = 1;
-      dueYear = year + 1;
-    }
-    
-    const date = new Date(dueYear, dueMonth - 1, 15);
-    return date.toISOString().split('T')[0];
-  };
-
-  // Get empty entry
-  const getEmptyEntry = (month) => ({
-    filing_id: null,
-    company_id: companyId,
-    month: month,
-    filing_year: selectedYear,
-    due_date: calculateDueDate(month, selectedYear),
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const { user } = useContext(AuthContext);
+  const company_id = user?.company_id || '';
+  
+  // State for form
+  const [showForm, setShowForm] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [selectedEntry, setSelectedEntry] = useState(null);
+  const [formData, setFormData] = useState({
+    filing_month: '',
+    year: '',
+    due_date: '',
     filed_date: '',
-    pay_due_date: calculateDueDate(month, selectedYear),
-    paid_date: '',
-    employer_contribution: 0,
-    employee_contribution: 0,
-    late_fee: 0,
-    interest: 0,
-    filing_status: 'pending',
-    payment_status: 'pending',
-    remarks: '',
-    created_by: createdBy
+    payment_due_date: '',
+    payment_date: '',
+    employer_contribution: '',
+    employee_contribution: ''
   });
 
-  // Initialize entries
+  // State for view details
+  const [showDetails, setShowDetails] = useState(false);
+  const [viewingEntry, setViewingEntry] = useState(null);
+
+  // State for search/filter
+  const [searchTerm, setSearchTerm] = useState('');
+  const [filterYear, setFilterYear] = useState('');
+  const [filterMonth, setFilterMonth] = useState('');
+
+  const months = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'
+  ];
+
+  // Fetch all entries
+  const fetchEntries = async () => {
+    setLoading(true);
+    try {
+      const response = await axios.get(API_URL);
+      // Filter entries by company_id if user has one
+      const filteredData = company_id 
+        ? response.data.data.filter(entry => entry.company_id === parseInt(company_id))
+        : response.data.data;
+      setEntries(filteredData || []);
+      setError('');
+    } catch (err) {
+      setError('Failed to fetch ESI filing entries');
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    const initialEntries = {};
-    months.forEach(month => {
-      initialEntries[month] = getEmptyEntry(month);
+    fetchEntries();
+  }, [company_id]);
+
+  // Handle form input changes
+  const handleInputChange = (e) => {
+    const { name, value } = e.target;
+    setFormData({
+      ...formData,
+      [name]: value
     });
-    setEntries(initialEntries);
-  }, [selectedYear]);
-
-  // Fetch existing data
-  const fetchData = async () => {
-    setLoading(true);
-    try {
-      const response = await fetch(`${BaseUrl}/esi-filings?company_id=${companyId}&year=${selectedYear}`);
-      const data = await response.json();
-      if (data.success && data.data) {
-        const updatedEntries = { ...entries };
-        data.data.forEach(entry => {
-          if (updatedEntries[entry.month]) {
-            updatedEntries[entry.month] = { ...updatedEntries[entry.month], ...entry };
-          }
-        });
-        setEntries(updatedEntries);
-      }
-    } catch (error) {
-      console.error('Error fetching ESI filings:', error);
-    } finally {
-      setLoading(false);
-    }
   };
 
-  useEffect(() => {
-    if (companyId) {
-      fetchData();
-    }
-  }, [companyId, selectedYear]);
-
-  // Handle cell edit
-  const handleCellEdit = (month, field, value) => {
-    setEntries(prev => ({
-      ...prev,
-      [month]: { ...prev[month], [field]: value }
-    }));
-    setEditingCell(null);
+  // Reset form
+  const resetForm = () => {
+    setFormData({
+      filing_month: '',
+      year: '',
+      due_date: '',
+      filed_date: '',
+      payment_due_date: '',
+      payment_date: '',
+      employer_contribution: '',
+      employee_contribution: ''
+    });
+    setIsEditing(false);
+    setSelectedEntry(null);
+    setError('');
+    setSuccess('');
   };
 
-  // Save single entry
-  const saveEntry = async (month) => {
-    const entry = entries[month];
+  // Handle form submit (create/update)
+  const handleSubmit = async (e) => {
+    e.preventDefault();
     setLoading(true);
-    
+    setError('');
+    setSuccess('');
+
     try {
-      const url = entry.filing_id 
-        ? `${BaseUrl}/esi-filings/${entry.filing_id}`
-        : `${BaseUrl}/esi-filings`;
-      
-      const method = entry.filing_id ? 'PUT' : 'POST';
-      
-      const response = await fetch(url, {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(entry)
-      });
-      
-      const data = await response.json();
-      
-      if (data.success) {
-        alert(`${month} ESI filing saved successfully!`);
-        fetchData();
+      const submitData = {
+        ...formData,
+        company_id: company_id
+      };
+
+      if (isEditing && selectedEntry) {
+        // Update
+        const response = await axios.put(`${API_URL}/${selectedEntry.esi_filing_id}`, submitData);
+        setSuccess('ESI filing updated successfully!');
+        setEntries(entries.map(entry => 
+          entry.esi_filing_id === selectedEntry.esi_filing_id ? response.data.data : entry
+        ));
       } else {
-        alert(data.message || 'Save failed');
+        // Create
+        const response = await axios.post(API_URL, submitData);
+        setSuccess('ESI filing created successfully!');
+        setEntries([response.data.data, ...entries]);
       }
-    } catch (error) {
-      console.error('Error saving entry:', error);
-      alert('Error saving entry');
+
+      setTimeout(() => {
+        setShowForm(false);
+        resetForm();
+        setSuccess('');
+      }, 1500);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Operation failed');
     } finally {
       setLoading(false);
     }
   };
 
-  // Save all entries
-  const saveAllEntries = async () => {
-    setLoading(true);
-    try {
-      const savePromises = [];
-      
-      for (const month of months) {
-        const entry = entries[month];
-        if (entry.employer_contribution > 0 || entry.employee_contribution > 0 || entry.filed_date) {
-          const url = entry.filing_id 
-            ? `${BaseUrl}/esi-filings/${entry.filing_id}`
-            : `${BaseUrl}/esi-filings`;
-          
-          const method = entry.filing_id ? 'PUT' : 'POST';
-          
-          savePromises.push(fetch(url, {
-            method,
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(entry)
-          }));
-        }
-      }
+  // Handle edit
+  const handleEdit = (entry) => {
+    setSelectedEntry(entry);
+    setFormData({
+      filing_month: entry.filing_month || '',
+      year: entry.year || '',
+      due_date: entry.due_date ? entry.due_date.split('T')[0] : '',
+      filed_date: entry.filed_date ? entry.filed_date.split('T')[0] : '',
+      payment_due_date: entry.payment_due_date ? entry.payment_due_date.split('T')[0] : '',
+      payment_date: entry.payment_date ? entry.payment_date.split('T')[0] : '',
+      employer_contribution: entry.employer_contribution || '',
+      employee_contribution: entry.employee_contribution || ''
+    });
+    setIsEditing(true);
+    setShowForm(true);
+    setShowDetails(false);
+  };
 
-      await Promise.all(savePromises);
-      alert('All ESI filings saved successfully!');
-      fetchData();
-    } catch (error) {
-      console.error('Error saving entries:', error);
-      alert('Error saving entries');
-    } finally {
-      setLoading(false);
+  // Handle view details
+  const handleViewDetails = (entry) => {
+    setViewingEntry(entry);
+    setShowDetails(true);
+    setShowForm(false);
+  };
+
+  // Filter entries
+  const filteredEntries = entries.filter(entry => {
+    const matchesSearch = 
+      entry.filing_month?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      entry.year?.toString().includes(searchTerm);
+    const matchesYear = filterYear ? entry.year === parseInt(filterYear) : true;
+    const matchesMonth = filterMonth ? entry.filing_month === filterMonth : true;
+    return matchesSearch && matchesYear && matchesMonth;
+  });
+
+  // Get unique years for filter
+  const uniqueYears = [...new Set(entries.map(e => e.year))].sort().reverse();
+
+  // Format currency
+  const formatCurrency = (amount) => {
+    return new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+      minimumFractionDigits: 2
+    }).format(amount || 0);
+  };
+
+  // Status badge colors
+  const getStatusColor = (entry) => {
+    if (!entry.filed_date) return 'bg-red-100 text-red-800';
+    if (entry.filed_date && entry.due_date && new Date(entry.filed_date) > new Date(entry.due_date)) {
+      return 'bg-yellow-100 text-yellow-800';
     }
+    return 'bg-green-100 text-green-800';
   };
 
-  // Delete entry
-  const deleteEntry = async (month) => {
-    const entry = entries[month];
-    if (!entry.filing_id) return;
-    
-    if (window.confirm(`Delete ESI filing for ${month} ${getFinancialYear(selectedYear)}?`)) {
-      setLoading(true);
-      try {
-        const response = await fetch(`${BaseUrl}/esi-filings/${entry.filing_id}`, { method: 'DELETE' });
-        const data = await response.json();
-        
-        if (data.success) {
-          alert(`${month} ESI filing deleted successfully!`);
-          setEntries(prev => ({
-            ...prev,
-            [month]: getEmptyEntry(month)
-          }));
-          fetchData();
-        } else {
-          alert(data.message || 'Delete failed');
-        }
-      } catch (error) {
-        console.error('Error deleting entry:', error);
-        alert('Error deleting entry');
-      } finally {
-        setLoading(false);
-      }
+  const getStatusText = (entry) => {
+    if (!entry.filed_date) return 'Not Filed';
+    if (entry.filed_date && entry.due_date && new Date(entry.filed_date) > new Date(entry.due_date)) {
+      return 'Delayed';
     }
+    return 'On Time';
   };
 
-  // Export to CSV
-  const exportToCSV = () => {
-    const headers = ['Month', 'Due Date', 'Filed Date', 'Pay Due Date', 'Paid Date', 'Employer (₹)', 'Employee (₹)', 'Late Fee', 'Interest', 'Status'];
-    const rows = Object.values(entries).map(entry => [
-      entry.month,
-      entry.due_date,
-      entry.filed_date || '',
-      entry.pay_due_date,
-      entry.paid_date || '',
-      entry.employer_contribution,
-      entry.employee_contribution,
-      entry.late_fee || 0,
-      entry.interest || 0,
-      entry.filing_status
-    ]);
-
-    const csvContent = [headers, ...rows].map(row => row.join(',')).join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv' });
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `esi_filings_${getFinancialYear(selectedYear)}.csv`;
-    a.click();
-  };
-
-  // Handle bulk import
-  const handleBulkImport = async () => {
-    try {
-      const data = JSON.parse(bulkData);
-      const updatedEntries = { ...entries };
-      
-      data.forEach(entry => {
-        if (updatedEntries[entry.month]) {
-          updatedEntries[entry.month] = { ...updatedEntries[entry.month], ...entry };
-        }
-      });
-      
-      setEntries(updatedEntries);
-      setShowBulkModal(false);
-      setBulkData('');
-      alert('Bulk data imported successfully!');
-    } catch (error) {
-      alert('Invalid JSON format');
-    }
-  };
-
-  const getStatusBadge = (status) => {
-    switch(status) {
-      case 'filed':
-        return { text: 'Filed', color: 'text-emerald-600', bg: 'bg-emerald-100', icon: CheckCircle };
-      case 'pending':
-        return { text: 'Pending', color: 'text-amber-600', bg: 'bg-amber-100', icon: Clock };
-      case 'overdue':
-        return { text: 'Overdue', color: 'text-rose-600', bg: 'bg-rose-100', icon: AlertCircle };
-      default:
-        return { text: 'Not Filed', color: 'text-slate-600', bg: 'bg-slate-100', icon: AlertCircle };
-    }
-  };
-
-  const EditableCell = ({ value, month, field, isDate = false }) => {
-    const [isEditing, setIsEditing] = useState(false);
-    const [editValue, setEditValue] = useState(value || '');
-
-    const handleSave = () => {
-      handleCellEdit(month, field, editValue);
-      setIsEditing(false);
-    };
-
-    if (isEditing) {
-      return (
-        <div className="flex items-center gap-1">
-          <input
-            type={isDate ? 'date' : 'number'}
-            value={editValue}
-            onChange={(e) => setEditValue(e.target.value)}
-            className="w-28 rounded border border-emerald-300 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-            autoFocus
-          />
-          <button
-            onClick={handleSave}
-            className="rounded bg-emerald-500 px-2 py-1 text-white hover:bg-emerald-600"
-          >
-            ✓
-          </button>
-          <button
-            onClick={() => setIsEditing(false)}
-            className="rounded bg-slate-300 px-2 py-1 text-slate-700 hover:bg-slate-400"
-          >
-            ✗
-          </button>
-        </div>
-      );
-    }
-
-    return (
-      <div
-        onClick={() => setIsEditing(true)}
-        className="cursor-pointer rounded px-2 py-1 hover:bg-emerald-50 min-w-[80px]"
-      >
-        {isDate && value ? new Date(value).toLocaleDateString('en-IN') : (value || '-')}
-      </div>
-    );
-  };
-
-  const totalEmployerContribution = Object.values(entries).reduce((sum, e) => sum + (e.employer_contribution || 0), 0);
-  const totalEmployeeContribution = Object.values(entries).reduce((sum, e) => sum + (e.employee_contribution || 0), 0);
-  const totalLateFee = Object.values(entries).reduce((sum, e) => sum + (e.late_fee || 0), 0);
-  const totalInterest = Object.values(entries).reduce((sum, e) => sum + (e.interest || 0), 0);
-  const filedCount = Object.values(entries).filter(e => e.filing_status === 'filed').length;
+  // Calculate totals
+  const totalEmployerContribution = entries.reduce((sum, entry) => sum + (Number(entry.employer_contribution) || 0), 0);
+  const totalEmployeeContribution = entries.reduce((sum, entry) => sum + (Number(entry.employee_contribution) || 0), 0);
 
   return (
-    <div className="min-h-full bg-slate-50">
-      <div className="mx-auto max-w-[1600px] px-4 py-6 sm:px-6 lg:px-8 space-y-6">
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        
         {/* Header */}
-        <div className="flex flex-col gap-4 rounded-2xl border border-slate-200/80 bg-white px-6 py-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.25em] text-emerald-600">Statutory Compliance</p>
-            <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">ESI Filings Tracker</h1>
-            <p className="mt-1 text-sm text-slate-500">
-              Employee State Insurance Filings - Financial Year {getFinancialYear(selectedYear)}
-            </p>
-          </div>
-          <div className="flex gap-3">
-            <select
-              value={selectedYear}
-              onChange={(e) => setSelectedYear(parseInt(e.target.value))}
-              className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 shadow-sm outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
-            >
-              {[2023, 2024, 2025, 2026].map(year => (
-                <option key={year} value={year}>{year}-{year + 1}</option>
-              ))}
-            </select>
+        <div className="bg-white rounded-2xl shadow-lg p-6 mb-8 border border-gray-200">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="flex items-center space-x-4">
+              <div className="bg-green-600 p-3 rounded-xl">
+                <Shield className="w-8 h-8 text-white" />
+              </div>
+              <div>
+                <h1 className="text-2xl font-bold text-gray-900">ESI Filing Tracker</h1>
+                <p className="text-sm text-gray-500">Manage Employee State Insurance filing entries</p>
+                {company_id && (
+                  <p className="text-xs text-gray-400 mt-1">Company ID: {company_id}</p>
+                )}
+              </div>
+            </div>
             <button
-              onClick={() => setShowBulkModal(true)}
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition-all hover:bg-slate-50"
+              onClick={() => {
+                resetForm();
+                setShowForm(true);
+                setShowDetails(false);
+              }}
+              className="flex items-center space-x-2 bg-green-600 hover:bg-green-700 text-white px-5 py-2.5 rounded-xl transition-all shadow-md hover:shadow-lg transform hover:scale-105"
             >
-              <Upload size={18} />
-              Bulk Import
-            </button>
-            <button
-              onClick={exportToCSV}
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition-all hover:bg-slate-50"
-            >
-              <Download size={18} />
-              Export CSV
-            </button>
-            <button
-              onClick={saveAllEntries}
-              disabled={loading}
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-emerald-500/20 disabled:opacity-50"
-            >
-              <Save size={18} />
-              {loading ? 'Saving...' : 'Save All'}
+              <Plus className="w-5 h-5" />
+              <span className="font-medium">New ESI Filing</span>
             </button>
           </div>
         </div>
 
-        {/* Summary Cards */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-slate-500">Total Employer ESI</p>
-                <p className="text-2xl font-bold text-slate-900">₹{totalEmployerContribution.toLocaleString()}</p>
-              </div>
-              <div className="rounded-2xl bg-emerald-500/10 p-3 text-emerald-600">
-                <Building size={24} />
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-slate-500">Total Employee ESI</p>
-                <p className="text-2xl font-bold text-slate-900">₹{totalEmployeeContribution.toLocaleString()}</p>
-              </div>
-              <div className="rounded-2xl bg-teal-500/10 p-3 text-teal-600">
-                <Heart size={24} />
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-slate-500">Late Fee</p>
-                <p className="text-2xl font-bold text-rose-600">₹{totalLateFee.toLocaleString()}</p>
-              </div>
-              <div className="rounded-2xl bg-rose-500/10 p-3 text-rose-600">
-                <AlertCircle size={24} />
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-slate-500">Interest</p>
-                <p className="text-2xl font-bold text-amber-600">₹{totalInterest.toLocaleString()}</p>
-              </div>
-              <div className="rounded-2xl bg-amber-500/10 p-3 text-amber-600">
-                <TrendingUp size={24} />
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-slate-500">Compliance Rate</p>
-                <p className="text-2xl font-bold text-slate-900">{Math.round((filedCount / 12) * 100)}%</p>
-                <p className="text-xs text-slate-500">{filedCount}/12 months filed</p>
-              </div>
-              <div className="rounded-2xl bg-teal-500/10 p-3 text-teal-600">
-                <FileText size={24} />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* ESI Filings Table */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white shadow-sm overflow-hidden">
-          <div className="bg-gradient-to-r from-emerald-500 to-teal-600 px-6 py-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Building size={20} className="text-white" />
-                <h2 className="text-lg font-semibold text-white">ESI Filings - Monthly Details</h2>
-              </div>
-              <div className="text-white text-sm">
-                Due Date: 15th of next month
-              </div>
-            </div>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200">
-              <thead className="bg-slate-50/80">
-                <tr>
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Month</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Due Date</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Filed Date</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Pay Due</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Paid Date</th>
-                  <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Employer (₹)</th>
-                  <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Employee (₹)</th>
-                  <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Late Fee</th>
-                  <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Interest</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Status</th>
-                  <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200 bg-white">
-                {months.map((month) => {
-                  const entry = entries[month];
-                  const status = getStatusBadge(entry?.filing_status);
-                  const StatusIcon = status.icon;
-                  
-                  return (
-                    <tr key={month} className="hover:bg-slate-50/80">
-                      <td className="whitespace-nowrap px-4 py-3 text-sm font-medium text-slate-900">
-                        {month}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-sm text-slate-600">
-                        {entry?.due_date ? new Date(entry.due_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '15th'}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3">
-                        <EditableCell
-                          value={entry?.filed_date}
-                          month={month}
-                          field="filed_date"
-                          isDate={true}
-                        />
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-sm text-slate-600">
-                        {entry?.pay_due_date ? new Date(entry.pay_due_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '15th'}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3">
-                        <EditableCell
-                          value={entry?.paid_date}
-                          month={month}
-                          field="paid_date"
-                          isDate={true}
-                        />
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3">
-                        <EditableCell
-                          value={entry?.employer_contribution}
-                          month={month}
-                          field="employer_contribution"
-                        />
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3">
-                        <EditableCell
-                          value={entry?.employee_contribution}
-                          month={month}
-                          field="employee_contribution"
-                        />
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3">
-                        <EditableCell
-                          value={entry?.late_fee}
-                          month={month}
-                          field="late_fee"
-                        />
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3">
-                        <EditableCell
-                          value={entry?.interest}
-                          month={month}
-                          field="interest"
-                        />
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3">
-                        <select
-                          value={entry?.filing_status || 'pending'}
-                          onChange={(e) => handleCellEdit(month, 'filing_status', e.target.value)}
-                          className={`rounded-lg border px-2 py-1 text-xs focus:outline-none ${status.bg} ${status.color}`}
-                        >
-                          <option value="filed">Filed</option>
-                          <option value="pending">Pending</option>
-                          <option value="overdue">Overdue</option>
-                        </select>
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-center">
-                        <div className="flex items-center justify-center gap-2">
-                          <button
-                            onClick={() => saveEntry(month)}
-                            className="rounded-lg p-1.5 text-emerald-600 hover:bg-emerald-50"
-                            title="Save"
-                          >
-                            <Save size={16} />
-                          </button>
-                          {entry?.filing_id && (
-                            <button
-                              onClick={() => deleteEntry(month)}
-                              className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50"
-                              title="Delete"
-                            >
-                              <Trash2 size={16} />
-                            </button>
-                          )}
-                        </div>
-                       </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        {/* Bulk Import Modal */}
-        {showBulkModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 px-4 backdrop-blur-sm">
-            <div className="w-full max-w-2xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
-              <div className="bg-gradient-to-r from-emerald-500 to-teal-600 px-6 py-5">
-                <div className="flex items-center justify-between gap-4">
-                  <div>
-                    <h2 className="font-display text-xl font-bold text-white">Bulk Import ESI Filings</h2>
-                    <p className="mt-1 text-sm text-emerald-100">Import ESI data using JSON format</p>
-                  </div>
-                  <button
-                    onClick={() => {
-                      setShowBulkModal(false);
-                      setBulkData('');
-                    }}
-                    className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 text-white transition-colors hover:bg-white/25"
-                  >
-                    <X size={20} />
-                  </button>
+        {/* Stats Cards */}
+        {entries.length > 0 && (
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+            <div className="bg-white rounded-xl shadow-sm p-4 border border-gray-200">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm text-gray-500">Total ESI Filings</p>
+                  <p className="text-2xl font-bold text-gray-900">{entries.length}</p>
+                </div>
+                <div className="bg-blue-100 p-3 rounded-lg">
+                  <FileText className="w-6 h-6 text-blue-600" />
                 </div>
               </div>
+            </div>
+            <div className="bg-white rounded-xl shadow-sm p-4 border border-gray-200">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm text-gray-500">Employer Contribution</p>
+                  <p className="text-2xl font-bold text-green-600">{formatCurrency(totalEmployerContribution)}</p>
+                </div>
+                <div className="bg-green-100 p-3 rounded-lg">
+                  <TrendingUp className="w-6 h-6 text-green-600" />
+                </div>
+              </div>
+            </div>
+            <div className="bg-white rounded-xl shadow-sm p-4 border border-gray-200">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm text-gray-500">Employee Contribution</p>
+                  <p className="text-2xl font-bold text-blue-600">{formatCurrency(totalEmployeeContribution)}</p>
+                </div>
+                <div className="bg-purple-100 p-3 rounded-lg">
+                  <TrendingDown className="w-6 h-6 text-purple-600" />
+                </div>
+              </div>
+            </div>
+            <div className="bg-white rounded-xl shadow-sm p-4 border border-gray-200">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm text-gray-500">Total Contributions</p>
+                  <p className="text-2xl font-bold text-gray-900">{formatCurrency(totalEmployerContribution + totalEmployeeContribution)}</p>
+                </div>
+                <div className="bg-yellow-100 p-3 rounded-lg">
+                  <PieChart className="w-6 h-6 text-yellow-600" />
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
-              <div className="p-6">
-                <div className="mb-4">
-                  <label className="mb-2 block text-sm font-medium text-slate-700">JSON Data</label>
-                  <textarea
-                    value={bulkData}
-                    onChange={(e) => setBulkData(e.target.value)}
-                    rows={10}
-                    className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 font-mono text-sm text-slate-700 outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
-                    placeholder={`[
-  {
-    "month": "April",
-    "filed_date": "2024-05-15",
-    "paid_date": "2024-05-15",
-    "employer_contribution": 12000,
-    "employee_contribution": 5000,
-    "late_fee": 0,
-    "interest": 0,
-    "filing_status": "filed"
-  }
-]`}
+        {/* Success/Error Messages */}
+        {success && (
+          <div className="mb-6 bg-green-50 border border-green-200 text-green-800 px-4 py-3 rounded-xl flex items-center space-x-2 animate-fade-in">
+            <CheckCircle className="w-5 h-5 text-green-600" />
+            <span>{success}</span>
+          </div>
+        )}
+        {error && (
+          <div className="mb-6 bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-xl flex items-center space-x-2">
+            <AlertCircle className="w-5 h-5 text-red-600" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        {/* Form Section */}
+        {showForm && (
+          <div className="bg-white rounded-2xl shadow-lg p-6 mb-8 border border-gray-200 animate-slide-down">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-xl font-bold text-gray-900">
+                {isEditing ? 'Edit ESI Filing' : 'Create New ESI Filing'}
+              </h2>
+              <button
+                onClick={() => {
+                  setShowForm(false);
+                  resetForm();
+                }}
+                className="text-gray-400 hover:text-gray-600 transition-colors p-2 hover:bg-gray-100 rounded-lg"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {/* Filing Month */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Filing Month <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    name="filing_month"
+                    value={formData.filing_month}
+                    onChange={handleInputChange}
+                    required
+                    className="w-full px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all"
+                  >
+                    <option value="">Select month</option>
+                    {months.map(month => (
+                      <option key={month} value={month}>{month}</option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Year */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Year <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="number"
+                    name="year"
+                    value={formData.year}
+                    onChange={handleInputChange}
+                    required
+                    className="w-full px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all"
+                    placeholder="e.g., 2025"
+                    min="2000"
+                    max="2100"
                   />
                 </div>
-                <div className="flex justify-end gap-3">
+
+                {/* Due Date */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Due Date
+                  </label>
+                  <input
+                    type="date"
+                    name="due_date"
+                    value={formData.due_date}
+                    onChange={handleInputChange}
+                    className="w-full px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all"
+                  />
+                </div>
+
+                {/* Filed Date */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Filed Date
+                  </label>
+                  <input
+                    type="date"
+                    name="filed_date"
+                    value={formData.filed_date}
+                    onChange={handleInputChange}
+                    className="w-full px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all"
+                  />
+                </div>
+
+                {/* Payment Due Date */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Payment Due Date
+                  </label>
+                  <input
+                    type="date"
+                    name="payment_due_date"
+                    value={formData.payment_due_date}
+                    onChange={handleInputChange}
+                    className="w-full px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all"
+                  />
+                </div>
+
+                {/* Payment Date */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Payment Date
+                  </label>
+                  <input
+                    type="date"
+                    name="payment_date"
+                    value={formData.payment_date}
+                    onChange={handleInputChange}
+                    className="w-full px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all"
+                  />
+                </div>
+
+                {/* Employer Contribution */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Employer Contribution (₹)
+                  </label>
+                  <input
+                    type="number"
+                    name="employer_contribution"
+                    value={formData.employer_contribution}
+                    onChange={handleInputChange}
+                    step="0.01"
+                    min="0"
+                    className="w-full px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all"
+                    placeholder="0.00"
+                  />
+                </div>
+
+                {/* Employee Contribution */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Employee Contribution (₹)
+                  </label>
+                  <input
+                    type="number"
+                    name="employee_contribution"
+                    value={formData.employee_contribution}
+                    onChange={handleInputChange}
+                    step="0.01"
+                    min="0"
+                    className="w-full px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all"
+                    placeholder="0.00"
+                  />
+                </div>
+              </div>
+
+              {/* Form Actions */}
+              <div className="flex items-center space-x-4 pt-4 border-t border-gray-200">
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="flex items-center space-x-2 bg-green-600 hover:bg-green-700 text-white px-6 py-2.5 rounded-xl transition-all shadow-md hover:shadow-lg disabled:opacity-50"
+                >
+                  <Save className="w-4 h-4" />
+                  <span>{isEditing ? 'Update Filing' : 'Create Filing'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowForm(false);
+                    resetForm();
+                  }}
+                  className="flex items-center space-x-2 border border-gray-300 hover:bg-gray-50 text-gray-700 px-6 py-2.5 rounded-xl transition-all"
+                >
+                  <X className="w-4 h-4" />
+                  <span>Cancel</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+
+        {/* Details View */}
+        {showDetails && viewingEntry && (
+          <div className="bg-white rounded-2xl shadow-lg p-6 mb-8 border border-gray-200 animate-slide-down">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-xl font-bold text-gray-900">ESI Filing Details</h2>
+              <div className="flex items-center space-x-3">
+                <button
+                  onClick={() => handleEdit(viewingEntry)}
+                  className="flex items-center space-x-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl transition-all"
+                >
+                  <Edit className="w-4 h-4" />
+                  <span>Edit</span>
+                </button>
+                <button
+                  onClick={() => setShowDetails(false)}
+                  className="text-gray-400 hover:text-gray-600 transition-colors p-2 hover:bg-gray-100 rounded-lg"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div className="bg-gray-50 rounded-xl p-4">
+                <label className="text-xs font-medium text-gray-500 uppercase">Filing Month</label>
+                <p className="text-lg font-semibold text-gray-900 mt-1">{viewingEntry.filing_month}</p>
+              </div>
+              <div className="bg-gray-50 rounded-xl p-4">
+                <label className="text-xs font-medium text-gray-500 uppercase">Year</label>
+                <p className="text-lg font-semibold text-gray-900 mt-1">{viewingEntry.year}</p>
+              </div>
+              <div className="bg-gray-50 rounded-xl p-4">
+                <label className="text-xs font-medium text-gray-500 uppercase">Status</label>
+                <p className="mt-1">
+                  <span className={`px-3 py-1 inline-flex text-sm leading-5 font-semibold rounded-full ${getStatusColor(viewingEntry)}`}>
+                    {getStatusText(viewingEntry)}
+                  </span>
+                </p>
+              </div>
+              <div className="bg-gray-50 rounded-xl p-4">
+                <label className="text-xs font-medium text-gray-500 uppercase">Due Date</label>
+                <p className="text-lg font-semibold text-gray-900 mt-1">
+                  {viewingEntry.due_date ? new Date(viewingEntry.due_date).toLocaleDateString() : 'N/A'}
+                </p>
+              </div>
+              <div className="bg-gray-50 rounded-xl p-4">
+                <label className="text-xs font-medium text-gray-500 uppercase">Filed Date</label>
+                <p className="text-lg font-semibold text-gray-900 mt-1">
+                  {viewingEntry.filed_date ? new Date(viewingEntry.filed_date).toLocaleDateString() : 'Not Filed'}
+                </p>
+              </div>
+              <div className="bg-gray-50 rounded-xl p-4">
+                <label className="text-xs font-medium text-gray-500 uppercase">Payment Due Date</label>
+                <p className="text-lg font-semibold text-gray-900 mt-1">
+                  {viewingEntry.payment_due_date ? new Date(viewingEntry.payment_due_date).toLocaleDateString() : 'N/A'}
+                </p>
+              </div>
+              <div className="bg-gray-50 rounded-xl p-4">
+                <label className="text-xs font-medium text-gray-500 uppercase">Payment Date</label>
+                <p className="text-lg font-semibold text-gray-900 mt-1">
+                  {viewingEntry.payment_date ? new Date(viewingEntry.payment_date).toLocaleDateString() : 'Not Paid'}
+                </p>
+              </div>
+              <div className="bg-gray-50 rounded-xl p-4">
+                <label className="text-xs font-medium text-gray-500 uppercase">Employer Contribution</label>
+                <p className="text-lg font-semibold text-green-600 mt-1">
+                  {formatCurrency(viewingEntry.employer_contribution)}
+                </p>
+              </div>
+              <div className="bg-gray-50 rounded-xl p-4">
+                <label className="text-xs font-medium text-gray-500 uppercase">Employee Contribution</label>
+                <p className="text-lg font-semibold text-blue-600 mt-1">
+                  {formatCurrency(viewingEntry.employee_contribution)}
+                </p>
+              </div>
+              <div className="bg-gray-50 rounded-xl p-4">
+                <label className="text-xs font-medium text-gray-500 uppercase">Total Contribution</label>
+                <p className="text-lg font-semibold text-gray-900 mt-1">
+                  {formatCurrency((Number(viewingEntry.employer_contribution) || 0) + (Number(viewingEntry.employee_contribution) || 0))}
+                </p>
+              </div>
+              <div className="bg-gray-50 rounded-xl p-4">
+                <label className="text-xs font-medium text-gray-500 uppercase">Created At</label>
+                <p className="text-sm text-gray-700 mt-1">
+                  {new Date(viewingEntry.created_at).toLocaleString()}
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* List View */}
+        {!showForm && !showDetails && (
+          <div className="bg-white rounded-2xl shadow-lg overflow-hidden border border-gray-200">
+            {/* Search and Filter Bar */}
+            <div className="p-6 border-b border-gray-200 bg-gray-50">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+                <div className="flex-1 relative">
+                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
+                  <input
+                    type="text"
+                    placeholder="Search by month or year..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all"
+                  />
+                </div>
+                <div className="flex items-center space-x-3">
+                  <select
+                    value={filterMonth}
+                    onChange={(e) => setFilterMonth(e.target.value)}
+                    className="px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all"
+                  >
+                    <option value="">All Months</option>
+                    {months.map(month => (
+                      <option key={month} value={month}>{month}</option>
+                    ))}
+                  </select>
+                  <select
+                    value={filterYear}
+                    onChange={(e) => setFilterYear(e.target.value)}
+                    className="px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all"
+                  >
+                    <option value="">All Years</option>
+                    {uniqueYears.map(year => (
+                      <option key={year} value={year}>{year}</option>
+                    ))}
+                  </select>
                   <button
                     onClick={() => {
-                      setShowBulkModal(false);
-                      setBulkData('');
+                      setSearchTerm('');
+                      setFilterMonth('');
+                      setFilterYear('');
                     }}
-                    className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+                    className="px-4 py-2.5 text-gray-600 hover:bg-gray-200 rounded-xl transition-all"
                   >
-                    Cancel
+                    <RefreshCw className="w-5 h-5" />
                   </button>
-                  <button
-                    onClick={handleBulkImport}
-                    className="rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-emerald-500/20"
-                  >
-                    Import Data
-                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Entries Table */}
+            {loading ? (
+              <div className="flex items-center justify-center py-20">
+                <div className="flex items-center space-x-3">
+                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-green-600"></div>
+                  <span className="text-gray-500">Loading ESI filings...</span>
+                </div>
+              </div>
+            ) : filteredEntries.length === 0 ? (
+              <div className="text-center py-20">
+                <Shield className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+                <h3 className="text-lg font-medium text-gray-900">No ESI filings found</h3>
+                <p className="text-gray-500 mt-1">Start by creating a new ESI filing entry</p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead className="bg-gray-50">
+                    <tr>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ID</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Month</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Year</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Employer</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Employee</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Total</th>
+                      <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-200">
+                    {filteredEntries.map((entry) => (
+                      <tr key={entry.esi_filing_id} className="hover:bg-gray-50 transition-colors">
+                        <td className="px-6 py-4 text-sm text-gray-500">#{entry.esi_filing_id}</td>
+                        <td className="px-6 py-4 text-sm font-medium text-gray-900">{entry.filing_month}</td>
+                        <td className="px-6 py-4 text-sm text-gray-600">{entry.year}</td>
+                        <td className="px-6 py-4">
+                          <span className={`px-3 py-1 inline-flex text-xs leading-5 font-semibold rounded-full ${getStatusColor(entry)}`}>
+                            {getStatusText(entry)}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 text-sm text-green-600 font-medium">
+                          {formatCurrency(entry.employer_contribution)}
+                        </td>
+                        <td className="px-6 py-4 text-sm text-blue-600 font-medium">
+                          {formatCurrency(entry.employee_contribution)}
+                        </td>
+                        <td className="px-6 py-4 text-sm text-gray-900 font-bold">
+                          {formatCurrency((Number(entry.employer_contribution) || 0) + (Number(entry.employee_contribution) || 0))}
+                        </td>
+                        <td className="px-6 py-4 text-right">
+                          <div className="flex items-center justify-end space-x-2">
+                            <button
+                              onClick={() => handleViewDetails(entry)}
+                              className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-all"
+                              title="View Details"
+                            >
+                              <Eye className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={() => handleEdit(entry)}
+                              className="p-2 text-green-600 hover:bg-green-50 rounded-lg transition-all"
+                              title="Edit Entry"
+                            >
+                              <Edit className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {/* Footer Stats */}
+            <div className="px-6 py-4 bg-gray-50 border-t border-gray-200">
+              <div className="flex flex-wrap items-center justify-between text-sm text-gray-500 gap-2">
+                <span>Showing {filteredEntries.length} of {entries.length} ESI filings</span>
+                <div className="flex items-center space-x-4">
+                  <span className="flex items-center space-x-1">
+                    <div className="w-3 h-3 rounded-full bg-green-500"></div>
+                    <span>On Time</span>
+                  </span>
+                  <span className="flex items-center space-x-1">
+                    <div className="w-3 h-3 rounded-full bg-yellow-500"></div>
+                    <span>Delayed</span>
+                  </span>
+                  <span className="flex items-center space-x-1">
+                    <div className="w-3 h-3 rounded-full bg-red-500"></div>
+                    <span>Not Filed</span>
+                  </span>
                 </div>
               </div>
             </div>
           </div>
         )}
       </div>
+
+      {/* CSS Animations */}
+      <style>{`
+        @keyframes slideDown {
+          from {
+            opacity: 0;
+            transform: translateY(-10px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+        @keyframes fadeIn {
+          from {
+            opacity: 0;
+          }
+          to {
+            opacity: 1;
+          }
+        }
+        .animate-slide-down {
+          animation: slideDown 0.3s ease-out;
+        }
+        .animate-fade-in {
+          animation: fadeIn 0.3s ease-out;
+        }
+      `}</style>
     </div>
   );
 };
 
-export default ESIFilingsForm;
+export default ESIFilingManagement;
