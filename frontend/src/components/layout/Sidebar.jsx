@@ -54,7 +54,8 @@ const Sidebar = ({ isOpen, onClose }) => {
         { name: 'GST Filing', icon: <MdDashboard />, path: '/gst-filing-form' },
         { name: 'PF Filing', icon: <MdDashboard />, path: '/pf-filing-form' },
         { name: 'ESI Filing', icon: <MdDashboard />, path: '/esi-filing-form' },
-        { name: 'TDS Filing', icon: <MdDashboard />, path: '/tds-filing-form' }
+        { name: 'TDS Filing', icon: <MdDashboard />, path: '/tds-filing-form' },
+        {name: 'TDS Quarterly Filing', icon: <MdDashboard />, path: '/tds-quarterly-filing-form' }
         
       ]
     },

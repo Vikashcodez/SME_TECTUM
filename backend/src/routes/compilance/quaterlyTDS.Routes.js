@@ -9,9 +9,9 @@ import {
 const quaterlyTDSRouter = express.Router();
 
 
-quaterlyTDSRouter.post('/tds-quarterly-return', createTDSQuarterlyReturn);
-quaterlyTDSRouter.put('/tds-quarterly-return/:id', updateTDSQuarterlyReturn);
-quaterlyTDSRouter.get('/tds-quarterly-return/:id', getTDSQuarterlyReturnById);
-quaterlyTDSRouter.get('/tds-quarterly-returns', getAllTDSQuarterlyReturns);
+quaterlyTDSRouter.post('/', createTDSQuarterlyReturn);
+quaterlyTDSRouter.put('/:id', updateTDSQuarterlyReturn);
+quaterlyTDSRouter.get('/:id', getTDSQuarterlyReturnById);
+quaterlyTDSRouter.get('/', getAllTDSQuarterlyReturns);
 
 export default quaterlyTDSRouter;

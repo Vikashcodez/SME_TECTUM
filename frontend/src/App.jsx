@@ -35,6 +35,7 @@ import RawMaterialInventory from './Pages/rawMaterials/rawMaterialInventory';
 import ProductManagement from './Pages/rawMaterials/productMaster';
 import ComplianceManagement from './Pages/Compliance/ComplianceManagement';
 import PFFilingManagement from './Pages/Compliance/pfManagement';
+import TDSQuarterlyReturns from './Pages/Compliance/QuaterlyTDS';
 
 const FinanceEntryPage = () => {
   const navigate = useNavigate();
@@ -249,6 +250,17 @@ const App = () => {
               <ProtectedRoute>
                 <Layout title="TDS Filing">
                   <LicensesEnvironment />
+                </Layout>
+              </ProtectedRoute>
+            }
+          /> 
+
+           <Route
+            path="/tds-quarterly-filing-form"
+            element={
+              <ProtectedRoute>
+                <Layout title="TDS Quarterly Filing">
+                  <TDSQuarterlyReturns />
                 </Layout>
               </ProtectedRoute>
             }
