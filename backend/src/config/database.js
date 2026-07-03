@@ -811,16 +811,17 @@ await pool.query(`
 `);
 
 
-// // TDS Monthly Payments
-// await pool.query(`
-//     CREATE TABLE IF NOT EXISTS tds_monthly_payments (
-//     tds_payment_id SERIAL PRIMARY KEY,
-//     payment_month VARCHAR(20) NOT NULL,
-//     due_date DATE,
-//     paid_date DATE,
-//     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-// );
-// `);
+// TDS Monthly Payments
+await pool.query(`
+    CREATE TABLE IF NOT EXISTS tds_monthly_payments (
+    tds_payment_id SERIAL PRIMARY KEY,
+    payment_month VARCHAR(20) NOT NULL,
+    due_date DATE,
+    paid_date DATE,
+   tds_amount NUMERIC(15,2) DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+`);
 
 // //TDS Quarterly Returns
 // await pool.query(`
