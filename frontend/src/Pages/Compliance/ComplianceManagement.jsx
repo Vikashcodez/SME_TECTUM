@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useContext } from 'react';
 import axios from 'axios';
 import { 
   Plus, 
@@ -20,6 +20,8 @@ import {
   RefreshCw
 } from 'lucide-react';
 
+import { AuthContext } from '../../context/AuthContext';
+
 const API_URL = 'http://localhost:5000/api/compliance-monthly'; 
 
 const ComplianceManagement = () => {
@@ -28,13 +30,14 @@ const ComplianceManagement = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const { user } = useContext(AuthContext);
+  const company_id = user?.company_id || '';
   
   // State for form
   const [showForm, setShowForm] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [selectedEntry, setSelectedEntry] = useState(null);
   const [formData, setFormData] = useState({
-    company_id: '',
     financial_year: '',
     gst_filing_status: '',
     gst_due_date: '',
@@ -46,7 +49,7 @@ const ComplianceManagement = () => {
     regulatory_notice_status: '',
     environmental_compliance: true,
     consent_renewals_pending: false,
-    created_by: 1
+    created_by: user?.user_id || 1
   });
 
   // State for view details
@@ -77,6 +80,14 @@ const ComplianceManagement = () => {
     fetchEntries();
   }, []);
 
+  // Update formData when user changes
+  useEffect(() => {
+    setFormData(prev => ({
+      ...prev,
+      created_by: user?.user_id || 1
+    }));
+  }, [user]);
+
   // Handle form input changes
   const handleInputChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -89,7 +100,6 @@ const ComplianceManagement = () => {
   // Reset form
   const resetForm = () => {
     setFormData({
-      company_id: '',
       financial_year: '',
       gst_filing_status: '',
       gst_due_date: '',
@@ -101,7 +111,7 @@ const ComplianceManagement = () => {
       regulatory_notice_status: '',
       environmental_compliance: true,
       consent_renewals_pending: false,
-      created_by: 1
+      created_by: user?.user_id || 1
     });
     setIsEditing(false);
     setSelectedEntry(null);
@@ -117,16 +127,25 @@ const ComplianceManagement = () => {
     setSuccess('');
 
     try {
+      // Prepare data with company_id from context
+      const submitData = {
+        ...formData,
+        company_id: company_id,
+        created_by: user?.user_id || 1
+      };
+
       if (isEditing && selectedEntry) {
-        // Update
-        const response = await axios.put(`${API_URL}/${selectedEntry.compliance_id}`, formData);
+        // Update - don't allow company_id change during edit
+        const updateData = { ...submitData };
+        delete updateData.company_id; // Remove company_id from update
+        const response = await axios.put(`${API_URL}/${selectedEntry.compliance_id}`, updateData);
         setSuccess('Entry updated successfully!');
         setEntries(entries.map(entry => 
           entry.compliance_id === selectedEntry.compliance_id ? response.data.data : entry
         ));
       } else {
         // Create
-        const response = await axios.post(API_URL, formData);
+        const response = await axios.post(API_URL, submitData);
         setSuccess('Entry created successfully!');
         setEntries([response.data.data, ...entries]);
       }
@@ -147,7 +166,6 @@ const ComplianceManagement = () => {
   const handleEdit = (entry) => {
     setSelectedEntry(entry);
     setFormData({
-      company_id: entry.company_id || '',
       financial_year: entry.financial_year || '',
       gst_filing_status: entry.gst_filing_status || '',
       gst_due_date: entry.gst_due_date ? entry.gst_due_date.split('T')[0] : '',
@@ -159,7 +177,7 @@ const ComplianceManagement = () => {
       regulatory_notice_status: entry.regulatory_notice_status || '',
       environmental_compliance: entry.environmental_compliance !== undefined ? entry.environmental_compliance : true,
       consent_renewals_pending: entry.consent_renewals_pending || false,
-      created_by: entry.created_by || 1
+      created_by: entry.created_by || user?.user_id || 1
     });
     setIsEditing(true);
     setShowForm(true);
@@ -180,7 +198,9 @@ const ComplianceManagement = () => {
       entry.financial_year?.toString().includes(searchTerm);
     const matchesStatus = filterStatus ? entry.gst_compliance_status === filterStatus : true;
     const matchesYear = filterYear ? entry.financial_year === parseInt(filterYear) : true;
-    return matchesSearch && matchesStatus && matchesYear;
+    // Filter by company_id if user has a specific company
+    const matchesCompany = company_id ? entry.company_id === parseInt(company_id) : true;
+    return matchesSearch && matchesStatus && matchesYear && matchesCompany;
   });
 
   // Get unique years for filter
@@ -268,22 +288,6 @@ const ComplianceManagement = () => {
 
             <form onSubmit={handleSubmit} className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {/* Company ID */}
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Company ID <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="number"
-                    name="company_id"
-                    value={formData.company_id}
-                    onChange={handleInputChange}
-                    required
-                    className="w-full px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all"
-                    placeholder="Enter company ID"
-                  />
-                </div>
-
                 {/* Financial Year */}
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -766,7 +770,7 @@ const ComplianceManagement = () => {
       </div>
 
       {/* CSS Animations */}
-      <style jsx>{`
+      <style>{`
         @keyframes slideDown {
           from {
             opacity: 0;
