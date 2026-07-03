@@ -1,992 +1,665 @@
-import React, { useContext, useState, useEffect } from 'react';
+// TDSMonthlyPayments.jsx
+import React, { useState, useEffect, useContext } from 'react';
+import axios from 'axios';
 import { 
+  Plus, 
+  Edit, 
+  Eye, 
   Save, 
-  Edit2,
+  X, 
+  AlertCircle, 
   CheckCircle,
-  AlertCircle,
+  Search,
   Calendar,
   FileText,
-  Download,
-  Upload,
-  X,
-  TrendingUp,
+  DollarSign,
   Clock,
-  AlertTriangle,
-  Shield,
-  Leaf,
-  Factory,
-  FileCheck,
-  Building
+  Check,
+  RefreshCw,
+  TrendingUp,
+  PieChart,
+  Building,
+  Receipt
 } from 'lucide-react';
+
 import { AuthContext } from '../../context/AuthContext';
 
-const BaseUrl = 'http://localhost:5000/api';
+const API_URL = 'http://localhost:5000/api/tds-payment';
 
-const LicensesEnvironment = () => {
-  const { user } = useContext(AuthContext);
-  const companyId = user?.company_id ?? user?.companyId ?? null;
-  const createdBy = user?.id ?? user?.user_id ?? null;
-
+const TDSMonthlyPayments = () => {
+  // State for entries list
+  const [entries, setEntries] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const { user } = useContext(AuthContext);
+  const company_id = user?.company_id || '';
+  
+  // State for form
+  const [showForm, setShowForm] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [selectedEntry, setSelectedEntry] = useState(null);
   const [formData, setFormData] = useState({
-    id: null,
-    company_id: companyId,
-    
-    // License Status
-    license_valid: 'yes',
-    license_expiring_soon: false,
-    license_expired: false,
-    
-    // Regulatory Notices
-    regulatory_notices: 'none',
-    
-    // License Details
-    license_name: '',
-    license_number: '',
-    license_issue_date: '',
-    license_expiry_date: '',
-    license_issuing_authority: '',
-    
-    // Environmental Compliance
-    environmental_compliance: 'yes',
-    consent_renewals_pending: 'no',
-    pollution_control_consent_valid: true,
-    hazardous_waste_authorization: false,
-    water_consent_valid: false,
-    air_consent_valid: false,
-    
-    // Additional Details
-    last_inspection_date: '',
-    next_inspection_date: '',
-    remarks: '',
-    
-    created_by: createdBy
+    payment_month: '',
+    due_date: '',
+    paid_date: '',
+    tds_amount: ''
   });
 
-  const [licensesList, setLicensesList] = useState([]);
-  const [showLicenseModal, setShowLicenseModal] = useState(false);
-  const [editingLicense, setEditingLicense] = useState(null);
-  const [showBulkModal, setShowBulkModal] = useState(false);
-  const [bulkData, setBulkData] = useState('');
+  // State for view details
+  const [showDetails, setShowDetails] = useState(false);
+  const [viewingEntry, setViewingEntry] = useState(null);
 
-  // License form state
-  const [licenseForm, setLicenseForm] = useState({
-    license_name: '',
-    license_number: '',
-    issue_date: '',
-    expiry_date: '',
-    issuing_authority: '',
-    status: 'active'
-  });
+  // State for search/filter
+  const [searchTerm, setSearchTerm] = useState('');
+  const [filterMonth, setFilterMonth] = useState('');
+  const [filterYear, setFilterYear] = useState('');
 
-  useEffect(() => {
-    setFormData(prev => ({
-      ...prev,
-      company_id: companyId,
-      created_by: createdBy
-    }));
-  }, [companyId, createdBy]);
+  const months = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'
+  ];
 
-  // Fetch existing data
-  const fetchData = async () => {
+  // Fetch all entries
+  const fetchEntries = async () => {
     setLoading(true);
     try {
-      // Fetch main compliance data
-      const response = await fetch(`${BaseUrl}/licenses-compliance?company_id=${companyId}`);
-      const data = await response.json();
-      if (data.success && data.data) {
-        setFormData(prev => ({ ...prev, ...data.data }));
-      }
-
-      // Fetch licenses list
-      const licensesRes = await fetch(`${BaseUrl}/licenses?company_id=${companyId}`);
-      const licensesData = await licensesRes.json();
-      if (licensesData.success && licensesData.data) {
-        setLicensesList(licensesData.data);
-      }
-    } catch (error) {
-      console.error('Error fetching data:', error);
+      const response = await axios.get(API_URL);
+      // Filter entries by company_id if user has one
+      const filteredData = company_id 
+        ? response.data.data.filter(entry => entry.company_id === parseInt(company_id))
+        : response.data.data;
+      setEntries(filteredData || []);
+      setError('');
+    } catch (err) {
+      setError('Failed to fetch TDS payment entries');
+      console.error(err);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    if (companyId) {
-      fetchData();
-    }
-  }, [companyId]);
+    fetchEntries();
+  }, [company_id]);
 
-  // Handle form input change
+  // Handle form input changes
   const handleInputChange = (e) => {
-    const { name, value, type, checked } = e.target;
-    setFormData(prev => ({
-      ...prev,
-      [name]: type === 'checkbox' ? checked : value
-    }));
-  };
-
-  // Save main form
-  const saveForm = async () => {
-    setLoading(true);
-    try {
-      const url = formData.id ? `${BaseUrl}/licenses-compliance/${formData.id}` : `${BaseUrl}/licenses-compliance`;
-      const method = formData.id ? 'PUT' : 'POST';
-      
-      const response = await fetch(url, {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData)
-      });
-      
-      const data = await response.json();
-      
-      if (data.success) {
-        alert('Compliance data saved successfully!');
-        fetchData();
-      } else {
-        alert(data.message || 'Save failed');
-      }
-    } catch (error) {
-      console.error('Error saving data:', error);
-      alert('Error saving data');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Add license
-  const addLicense = async () => {
-    if (!licenseForm.license_name) {
-      alert('Please enter license name');
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const response = await fetch(`${BaseUrl}/licenses`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...licenseForm, company_id: companyId, created_by: createdBy })
-      });
-      
-      const data = await response.json();
-      
-      if (data.success) {
-        alert('License added successfully!');
-        setShowLicenseModal(false);
-        resetLicenseForm();
-        fetchData();
-      } else {
-        alert(data.message || 'Add failed');
-      }
-    } catch (error) {
-      console.error('Error adding license:', error);
-      alert('Error adding license');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Update license
-  const updateLicense = async () => {
-    if (!licenseForm.license_name) {
-      alert('Please enter license name');
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const response = await fetch(`${BaseUrl}/licenses/${editingLicense.id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(licenseForm)
-      });
-      
-      const data = await response.json();
-      
-      if (data.success) {
-        alert('License updated successfully!');
-        setShowLicenseModal(false);
-        setEditingLicense(null);
-        resetLicenseForm();
-        fetchData();
-      } else {
-        alert(data.message || 'Update failed');
-      }
-    } catch (error) {
-      console.error('Error updating license:', error);
-      alert('Error updating license');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Delete license
-  const deleteLicense = async (id) => {
-    if (window.confirm('Are you sure you want to delete this license?')) {
-      setLoading(true);
-      try {
-        const response = await fetch(`${BaseUrl}/licenses/${id}`, { method: 'DELETE' });
-        const data = await response.json();
-        
-        if (data.success) {
-          alert('License deleted successfully!');
-          fetchData();
-        } else {
-          alert(data.message || 'Delete failed');
-        }
-      } catch (error) {
-        console.error('Error deleting license:', error);
-        alert('Error deleting license');
-      } finally {
-        setLoading(false);
-      }
-    }
-  };
-
-  // Edit license
-  const editLicense = (license) => {
-    setEditingLicense(license);
-    setLicenseForm({
-      license_name: license.license_name,
-      license_number: license.license_number || '',
-      issue_date: license.issue_date || '',
-      expiry_date: license.expiry_date || '',
-      issuing_authority: license.issuing_authority || '',
-      status: license.status || 'active'
+    const { name, value } = e.target;
+    setFormData({
+      ...formData,
+      [name]: value
     });
-    setShowLicenseModal(true);
   };
 
-  // Reset license form
-  const resetLicenseForm = () => {
-    setLicenseForm({
-      license_name: '',
-      license_number: '',
-      issue_date: '',
-      expiry_date: '',
-      issuing_authority: '',
-      status: 'active'
+  // Reset form
+  const resetForm = () => {
+    setFormData({
+      payment_month: '',
+      due_date: '',
+      paid_date: '',
+      tds_amount: ''
     });
-    setEditingLicense(null);
+    setIsEditing(false);
+    setSelectedEntry(null);
+    setError('');
+    setSuccess('');
   };
 
-  // Export to CSV
-  const exportToCSV = () => {
-    const headers = ['License Name', 'License Number', 'Issue Date', 'Expiry Date', 'Issuing Authority', 'Status'];
-    const rows = licensesList.map(license => [
-      license.license_name,
-      license.license_number || '',
-      license.issue_date || '',
-      license.expiry_date || '',
-      license.issuing_authority || '',
-      license.status
-    ]);
+  // Handle form submit (create/update)
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+    setSuccess('');
 
-    const csvContent = [headers, ...rows].map(row => row.join(',')).join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv' });
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `licenses_${new Date().toISOString().split('T')[0]}.csv`;
-    a.click();
-  };
-
-  // Handle bulk import
-  const handleBulkImport = async () => {
     try {
-      const data = JSON.parse(bulkData);
-      
-      for (const license of data) {
-        await fetch(`${BaseUrl}/licenses`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...license, company_id: companyId, created_by: createdBy })
-        });
+      const submitData = {
+        ...formData,
+        company_id: company_id
+      };
+
+      if (isEditing && selectedEntry) {
+        // Update
+        const response = await axios.put(`${API_URL}/${selectedEntry.tds_payment_id}`, submitData);
+        setSuccess('TDS payment updated successfully!');
+        setEntries(entries.map(entry => 
+          entry.tds_payment_id === selectedEntry.tds_payment_id ? response.data.data : entry
+        ));
+      } else {
+        // Create
+        const response = await axios.post(API_URL, submitData);
+        setSuccess('TDS payment created successfully!');
+        setEntries([response.data.data, ...entries]);
       }
-      
-      setShowBulkModal(false);
-      setBulkData('');
-      alert('Bulk data imported successfully!');
-      fetchData();
-    } catch (error) {
-      alert('Invalid JSON format');
+
+      setTimeout(() => {
+        setShowForm(false);
+        resetForm();
+        setSuccess('');
+      }, 1500);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Operation failed');
+    } finally {
+      setLoading(false);
     }
   };
 
-  const getLicenseStatusBadge = (expiryDate) => {
-    if (!expiryDate) return { text: 'Unknown', color: 'text-slate-600', bg: 'bg-slate-100', icon: AlertCircle };
-    
-    const today = new Date();
-    const expiry = new Date(expiryDate);
-    const daysUntilExpiry = Math.ceil((expiry - today) / (1000 * 60 * 60 * 24));
-    
-    if (daysUntilExpiry < 0) {
-      return { text: 'Expired', color: 'text-rose-600', bg: 'bg-rose-100', icon: AlertCircle };
-    } else if (daysUntilExpiry <= 30) {
-      return { text: 'Expiring Soon', color: 'text-amber-600', bg: 'bg-amber-100', icon: Clock };
-    } else {
-      return { text: 'Valid', color: 'text-emerald-600', bg: 'bg-emerald-100', icon: CheckCircle };
-    }
+  // Handle edit
+  const handleEdit = (entry) => {
+    setSelectedEntry(entry);
+    setFormData({
+      payment_month: entry.payment_month || '',
+      due_date: entry.due_date ? entry.due_date.split('T')[0] : '',
+      paid_date: entry.paid_date ? entry.paid_date.split('T')[0] : '',
+      tds_amount: entry.tds_amount || ''
+    });
+    setIsEditing(true);
+    setShowForm(true);
+    setShowDetails(false);
   };
 
-  const getNoticeStatus = (level) => {
-    switch(level) {
-      case 'none':
-        return { text: 'None', color: 'text-emerald-600', bg: 'bg-emerald-100', icon: CheckCircle };
-      case 'minor':
-        return { text: 'Minor', color: 'text-amber-600', bg: 'bg-amber-100', icon: AlertCircle };
-      case 'major':
-        return { text: 'Major', color: 'text-rose-600', bg: 'bg-rose-100', icon: AlertTriangle };
-      default:
-        return { text: 'None', color: 'text-emerald-600', bg: 'bg-emerald-100', icon: CheckCircle };
-    }
+  // Handle view details
+  const handleViewDetails = (entry) => {
+    setViewingEntry(entry);
+    setShowDetails(true);
+    setShowForm(false);
   };
+
+  // Filter entries
+  const filteredEntries = entries.filter(entry => {
+    const matchesSearch = 
+      entry.payment_month?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      entry.tds_amount?.toString().includes(searchTerm);
+    const matchesMonth = filterMonth ? entry.payment_month === filterMonth : true;
+    const matchesYear = filterYear ? new Date(entry.due_date).getFullYear() === parseInt(filterYear) : true;
+    return matchesSearch && matchesMonth && matchesYear;
+  });
+
+  // Get unique years for filter
+  const uniqueYears = [...new Set(entries.map(e => e.due_date ? new Date(e.due_date).getFullYear() : null))].filter(Boolean).sort().reverse();
+
+  // Format currency
+  const formatCurrency = (amount) => {
+    return new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+      minimumFractionDigits: 2
+    }).format(amount || 0);
+  };
+
+  // Status badge colors
+  const getStatusColor = (entry) => {
+    if (!entry.paid_date) return 'bg-red-100 text-red-800';
+    if (entry.paid_date && entry.due_date && new Date(entry.paid_date) > new Date(entry.due_date)) {
+      return 'bg-yellow-100 text-yellow-800';
+    }
+    return 'bg-green-100 text-green-800';
+  };
+
+  const getStatusText = (entry) => {
+    if (!entry.paid_date) return 'Not Paid';
+    if (entry.paid_date && entry.due_date && new Date(entry.paid_date) > new Date(entry.due_date)) {
+      return 'Delayed';
+    }
+    return 'On Time';
+  };
+
+  // Calculate totals
+  const totalTDSAmount = entries.reduce((sum, entry) => sum + (Number(entry.tds_amount) || 0), 0);
+  const paidCount = entries.filter(e => e.paid_date).length;
+  const pendingCount = entries.length - paidCount;
 
   return (
-    <div className="min-h-full bg-slate-50">
-      <div className="mx-auto max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8 space-y-6">
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        
         {/* Header */}
-        <div className="flex flex-col gap-4 rounded-2xl border border-slate-200/80 bg-white px-6 py-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.25em] text-emerald-600">Regulatory Compliance</p>
-            <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Licenses, Notices & Environment</h1>
-            <p className="mt-1 text-sm text-slate-500">Manage licenses, track regulatory notices, and monitor environmental compliance</p>
-          </div>
-          <div className="flex gap-3">
-            <button
-              onClick={() => setShowBulkModal(true)}
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition-all hover:bg-slate-50"
-            >
-              <Upload size={18} />
-              Bulk Import
-            </button>
-            <button
-              onClick={exportToCSV}
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition-all hover:bg-slate-50"
-            >
-              <Download size={18} />
-              Export CSV
-            </button>
-            <button
-              onClick={saveForm}
-              disabled={loading}
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-emerald-500/20 disabled:opacity-50"
-            >
-              <Save size={18} />
-              {loading ? 'Saving...' : 'Save Changes'}
-            </button>
-          </div>
-        </div>
-
-        {/* Status Cards */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between">
+        <div className="bg-white rounded-2xl shadow-lg p-6 mb-8 border border-gray-200">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="flex items-center space-x-4">
+              <div className="bg-green-600 p-3 rounded-xl">
+                <Receipt className="w-8 h-8 text-white" />
+              </div>
               <div>
-                <p className="text-sm font-medium text-slate-500">License/Certification</p>
-                <div className="mt-1">
-                  {formData.license_valid === 'yes' ? (
-                    <span className="inline-flex items-center gap-1 text-emerald-600">
-                      <CheckCircle size={18} />
-                      <span className="font-semibold">Valid</span>
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 text-rose-600">
-                      <AlertCircle size={18} />
-                      <span className="font-semibold">Invalid</span>
-                    </span>
-                  )}
-                </div>
-              </div>
-              <div className="rounded-2xl bg-emerald-500/10 p-3 text-emerald-600">
-                <Shield size={24} />
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-slate-500">Regulatory Notices</p>
-                {(() => {
-                  const notice = getNoticeStatus(formData.regulatory_notices);
-                  const NoticeIcon = notice.icon;
-                  return (
-                    <div className={`mt-1 inline-flex items-center gap-1 ${notice.color}`}>
-                      <NoticeIcon size={18} />
-                      <span className="font-semibold">{notice.text}</span>
-                    </div>
-                  );
-                })()}
-              </div>
-              <div className="rounded-2xl bg-amber-500/10 p-3 text-amber-600">
-                <FileText size={24} />
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-slate-500">Environmental Compliance</p>
-                <div className="mt-1">
-                  {formData.environmental_compliance === 'yes' ? (
-                    <span className="inline-flex items-center gap-1 text-emerald-600">
-                      <Leaf size={18} />
-                      <span className="font-semibold">Compliant</span>
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 text-rose-600">
-                      <AlertCircle size={18} />
-                      <span className="font-semibold">Non-Compliant</span>
-                    </span>
-                  )}
-                </div>
-              </div>
-              <div className="rounded-2xl bg-teal-500/10 p-3 text-teal-600">
-                <Leaf size={24} />
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-slate-500">Consent Renewals</p>
-                <div className="mt-1">
-                  {formData.consent_renewals_pending === 'no' ? (
-                    <span className="inline-flex items-center gap-1 text-emerald-600">
-                      <CheckCircle size={18} />
-                      <span className="font-semibold">Up to Date</span>
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 text-amber-600">
-                      <Clock size={18} />
-                      <span className="font-semibold">Pending</span>
-                    </span>
-                  )}
-                </div>
-              </div>
-              <div className="rounded-2xl bg-blue-500/10 p-3 text-blue-600">
-                <Factory size={24} />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Main Compliance Form */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
-          <h2 className="text-sm font-semibold uppercase tracking-[0.2em] text-slate-500 mb-4">Compliance Status</h2>
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {/* License Status */}
-            <div className="rounded-xl border border-slate-200 p-4">
-              <label className="mb-2 block text-sm font-medium text-slate-700">License/Certification Valid?</label>
-              <div className="flex gap-4">
-                <label className="flex items-center gap-2">
-                  <input
-                    type="radio"
-                    name="license_valid"
-                    value="yes"
-                    checked={formData.license_valid === 'yes'}
-                    onChange={handleInputChange}
-                    className="h-4 w-4 text-emerald-600"
-                  />
-                  <span className="text-sm">Yes</span>
-                </label>
-                <label className="flex items-center gap-2">
-                  <input
-                    type="radio"
-                    name="license_valid"
-                    value="no"
-                    checked={formData.license_valid === 'no'}
-                    onChange={handleInputChange}
-                    className="h-4 w-4 text-rose-600"
-                  />
-                  <span className="text-sm">No</span>
-                </label>
-              </div>
-            </div>
-
-            {/* Expiring Soon/Expired */}
-            <div className="rounded-xl border border-slate-200 p-4">
-              <label className="mb-2 block text-sm font-medium text-slate-700">Status</label>
-              <div className="space-y-2">
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    name="license_expiring_soon"
-                    checked={formData.license_expiring_soon}
-                    onChange={handleInputChange}
-                    className="h-4 w-4 rounded border-slate-300 text-amber-600"
-                  />
-                  <span className="text-sm">Expiring Soon</span>
-                </label>
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    name="license_expired"
-                    checked={formData.license_expired}
-                    onChange={handleInputChange}
-                    className="h-4 w-4 rounded border-slate-300 text-rose-600"
-                  />
-                  <span className="text-sm">Expired</span>
-                </label>
-              </div>
-            </div>
-
-            {/* Regulatory Notices */}
-            <div className="rounded-xl border border-slate-200 p-4">
-              <label className="mb-2 block text-sm font-medium text-slate-700">Regulatory Notices?</label>
-              <div className="flex gap-4">
-                <label className="flex items-center gap-2">
-                  <input
-                    type="radio"
-                    name="regulatory_notices"
-                    value="none"
-                    checked={formData.regulatory_notices === 'none'}
-                    onChange={handleInputChange}
-                    className="h-4 w-4 text-emerald-600"
-                  />
-                  <span className="text-sm">None</span>
-                </label>
-                <label className="flex items-center gap-2">
-                  <input
-                    type="radio"
-                    name="regulatory_notices"
-                    value="minor"
-                    checked={formData.regulatory_notices === 'minor'}
-                    onChange={handleInputChange}
-                    className="h-4 w-4 text-amber-600"
-                  />
-                  <span className="text-sm">Minor</span>
-                </label>
-                <label className="flex items-center gap-2">
-                  <input
-                    type="radio"
-                    name="regulatory_notices"
-                    value="major"
-                    checked={formData.regulatory_notices === 'major'}
-                    onChange={handleInputChange}
-                    className="h-4 w-4 text-rose-600"
-                  />
-                  <span className="text-sm">Major</span>
-                </label>
-              </div>
-            </div>
-
-            {/* License Details */}
-            <div className="rounded-xl border border-slate-200 p-4 md:col-span-2">
-              <label className="mb-2 block text-sm font-medium text-slate-700">License Name</label>
-              <input
-                type="text"
-                name="license_name"
-                value={formData.license_name}
-                onChange={handleInputChange}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-                placeholder="e.g., Factory License, Trade License, GST Registration"
-              />
-            </div>
-
-            <div className="rounded-xl border border-slate-200 p-4">
-              <label className="mb-2 block text-sm font-medium text-slate-700">License Expiry Date</label>
-              <input
-                type="date"
-                name="license_expiry_date"
-                value={formData.license_expiry_date}
-                onChange={handleInputChange}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-              />
-            </div>
-
-            {/* Environmental Compliance */}
-            <div className="rounded-xl border border-slate-200 p-4">
-              <label className="mb-2 block text-sm font-medium text-slate-700">Environmental Compliance?</label>
-              <div className="flex gap-4">
-                <label className="flex items-center gap-2">
-                  <input
-                    type="radio"
-                    name="environmental_compliance"
-                    value="yes"
-                    checked={formData.environmental_compliance === 'yes'}
-                    onChange={handleInputChange}
-                    className="h-4 w-4 text-emerald-600"
-                  />
-                  <span className="text-sm">Yes</span>
-                </label>
-                <label className="flex items-center gap-2">
-                  <input
-                    type="radio"
-                    name="environmental_compliance"
-                    value="no"
-                    checked={formData.environmental_compliance === 'no'}
-                    onChange={handleInputChange}
-                    className="h-4 w-4 text-rose-600"
-                  />
-                  <span className="text-sm">No</span>
-                </label>
-              </div>
-            </div>
-
-            {/* Consent Renewals */}
-            <div className="rounded-xl border border-slate-200 p-4">
-              <label className="mb-2 block text-sm font-medium text-slate-700">Consent Renewals Pending?</label>
-              <div className="flex gap-4">
-                <label className="flex items-center gap-2">
-                  <input
-                    type="radio"
-                    name="consent_renewals_pending"
-                    value="yes"
-                    checked={formData.consent_renewals_pending === 'yes'}
-                    onChange={handleInputChange}
-                    className="h-4 w-4 text-amber-600"
-                  />
-                  <span className="text-sm">Yes</span>
-                </label>
-                <label className="flex items-center gap-2">
-                  <input
-                    type="radio"
-                    name="consent_renewals_pending"
-                    value="no"
-                    checked={formData.consent_renewals_pending === 'no'}
-                    onChange={handleInputChange}
-                    className="h-4 w-4 text-emerald-600"
-                  />
-                  <span className="text-sm">No</span>
-                </label>
-              </div>
-            </div>
-
-            {/* Additional Environmental Details */}
-            <div className="rounded-xl border border-slate-200 p-4 md:col-span-3">
-              <label className="mb-3 block text-sm font-medium text-slate-700">Environmental Clearances</label>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    name="pollution_control_consent_valid"
-                    checked={formData.pollution_control_consent_valid}
-                    onChange={handleInputChange}
-                    className="h-4 w-4 rounded border-slate-300 text-emerald-600"
-                  />
-                  <span className="text-sm">Pollution Control Consent</span>
-                </label>
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    name="hazardous_waste_authorization"
-                    checked={formData.hazardous_waste_authorization}
-                    onChange={handleInputChange}
-                    className="h-4 w-4 rounded border-slate-300 text-emerald-600"
-                  />
-                  <span className="text-sm">Hazardous Waste Authorization</span>
-                </label>
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    name="water_consent_valid"
-                    checked={formData.water_consent_valid}
-                    onChange={handleInputChange}
-                    className="h-4 w-4 rounded border-slate-300 text-emerald-600"
-                  />
-                  <span className="text-sm">Water Consent Valid</span>
-                </label>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Licenses List Section */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white shadow-sm overflow-hidden">
-          <div className="bg-gradient-to-r from-emerald-500 to-teal-600 px-6 py-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <FileCheck size={20} className="text-white" />
-                <h2 className="text-lg font-semibold text-white">Licenses & Certifications</h2>
-              </div>
-              <button
-                onClick={() => {
-                  resetLicenseForm();
-                  setShowLicenseModal(true);
-                }}
-                className="inline-flex items-center gap-2 rounded-lg bg-white/20 px-3 py-1.5 text-sm font-semibold text-white hover:bg-white/30"
-              >
-                + Add License
-              </button>
-            </div>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200">
-              <thead className="bg-slate-50/80">
-                <tr>
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">License Name</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">License Number</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Issue Date</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Expiry Date</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Status</th>
-                  <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200 bg-white">
-                {licensesList.length === 0 ? (
-                  <tr>
-                    <td colSpan="6" className="px-4 py-8 text-center text-sm text-slate-500">
-                      No licenses added yet. Click "Add License" to add.
-                    </td>
-                  </tr>
-                ) : (
-                  licensesList.map((license) => {
-                    const status = getLicenseStatusBadge(license.expiry_date);
-                    const StatusIcon = status.icon;
-                    return (
-                      <tr key={license.id} className="hover:bg-slate-50/80">
-                        <td className="whitespace-nowrap px-4 py-3 text-sm font-medium text-slate-900">
-                          {license.license_name}
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-sm text-slate-600">
-                          {license.license_number || '-'}
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-sm text-slate-600">
-                          {license.issue_date ? new Date(license.issue_date).toLocaleDateString('en-IN') : '-'}
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-sm text-slate-600">
-                          {license.expiry_date ? new Date(license.expiry_date).toLocaleDateString('en-IN') : '-'}
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3">
-                          <div className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 ${status.bg} ${status.color}`}>
-                            <StatusIcon size={12} />
-                            <span className="text-xs font-medium">{status.text}</span>
-                          </div>
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-center">
-                          <div className="flex items-center justify-center gap-2">
-                            <button
-                              onClick={() => editLicense(license)}
-                              className="rounded-lg p-1.5 text-emerald-600 hover:bg-emerald-50"
-                            >
-                              <Edit2 size={16} />
-                            </button>
-                            <button
-                              onClick={() => deleteLicense(license.id)}
-                              className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50"
-                            >
-                              <Trash2 size={16} />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
+                <h1 className="text-2xl font-bold text-gray-900">TDS Monthly Payments</h1>
+                <p className="text-sm text-gray-500">Manage Tax Deducted at Source monthly payments</p>
+                {company_id && (
+                  <p className="text-xs text-gray-400 mt-1">Company ID: {company_id}</p>
                 )}
-              </tbody>
-            </table>
+              </div>
+            </div>
+            <button
+              onClick={() => {
+                resetForm();
+                setShowForm(true);
+                setShowDetails(false);
+              }}
+              className="flex items-center space-x-2 bg-green-600 hover:bg-green-700 text-white px-5 py-2.5 rounded-xl transition-all shadow-md hover:shadow-lg transform hover:scale-105"
+            >
+              <Plus className="w-5 h-5" />
+              <span className="font-medium">New TDS Payment</span>
+            </button>
           </div>
         </div>
 
-        {/* Inspection Dates */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
-          <h2 className="text-sm font-semibold uppercase tracking-[0.2em] text-slate-500 mb-4">Inspection Schedule</h2>
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-            <div>
-              <label className="mb-2 block text-sm font-medium text-slate-700">Last Inspection Date</label>
-              <input
-                type="date"
-                name="last_inspection_date"
-                value={formData.last_inspection_date}
-                onChange={handleInputChange}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-              />
-            </div>
-            <div>
-              <label className="mb-2 block text-sm font-medium text-slate-700">Next Inspection Date</label>
-              <input
-                type="date"
-                name="next_inspection_date"
-                value={formData.next_inspection_date}
-                onChange={handleInputChange}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-              />
-            </div>
-            <div className="md:col-span-2">
-              <label className="mb-2 block text-sm font-medium text-slate-700">Remarks / Notes</label>
-              <textarea
-                name="remarks"
-                value={formData.remarks}
-                onChange={handleInputChange}
-                rows="3"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-                placeholder="Any additional notes about compliance, inspections, or pending matters..."
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* License Modal */}
-        {showLicenseModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 px-4 backdrop-blur-sm">
-            <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
-              <div className="bg-gradient-to-r from-emerald-500 to-teal-600 px-6 py-4">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-xl font-bold text-white">
-                    {editingLicense ? 'Edit License' : 'Add New License'}
-                  </h2>
-                  <button
-                    onClick={() => {
-                      setShowLicenseModal(false);
-                      resetLicenseForm();
-                    }}
-                    className="rounded-lg bg-white/20 p-1 text-white hover:bg-white/30"
-                  >
-                    <X size={20} />
-                  </button>
+        {/* Stats Cards */}
+        {entries.length > 0 && (
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+            <div className="bg-white rounded-xl shadow-sm p-4 border border-gray-200">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm text-gray-500">Total Payments</p>
+                  <p className="text-2xl font-bold text-gray-900">{entries.length}</p>
+                </div>
+                <div className="bg-blue-100 p-3 rounded-lg">
+                  <FileText className="w-6 h-6 text-blue-600" />
                 </div>
               </div>
-              <div className="p-6 space-y-4">
+            </div>
+            <div className="bg-white rounded-xl shadow-sm p-4 border border-gray-200">
+              <div className="flex items-center justify-between">
                 <div>
-                  <label className="mb-1 block text-sm font-medium text-slate-700">License Name *</label>
-                  <input
-                    type="text"
-                    value={licenseForm.license_name}
-                    onChange={(e) => setLicenseForm({ ...licenseForm, license_name: e.target.value })}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-emerald-500 focus:outline-none"
-                    placeholder="e.g., Factory License, Trade License"
-                  />
+                  <p className="text-sm text-gray-500">Total TDS Amount</p>
+                  <p className="text-2xl font-bold text-green-600">{formatCurrency(totalTDSAmount)}</p>
                 </div>
+                <div className="bg-green-100 p-3 rounded-lg">
+                  <DollarSign className="w-6 h-6 text-green-600" />
+                </div>
+              </div>
+            </div>
+            <div className="bg-white rounded-xl shadow-sm p-4 border border-gray-200">
+              <div className="flex items-center justify-between">
                 <div>
-                  <label className="mb-1 block text-sm font-medium text-slate-700">License Number</label>
-                  <input
-                    type="text"
-                    value={licenseForm.license_number}
-                    onChange={(e) => setLicenseForm({ ...licenseForm, license_number: e.target.value })}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-emerald-500 focus:outline-none"
-                  />
+                  <p className="text-sm text-gray-500">Paid</p>
+                  <p className="text-2xl font-bold text-green-600">{paidCount}</p>
                 </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="mb-1 block text-sm font-medium text-slate-700">Issue Date</label>
-                    <input
-                      type="date"
-                      value={licenseForm.issue_date}
-                      onChange={(e) => setLicenseForm({ ...licenseForm, issue_date: e.target.value })}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-emerald-500 focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-sm font-medium text-slate-700">Expiry Date</label>
-                    <input
-                      type="date"
-                      value={licenseForm.expiry_date}
-                      onChange={(e) => setLicenseForm({ ...licenseForm, expiry_date: e.target.value })}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-emerald-500 focus:outline-none"
-                    />
-                  </div>
+                <div className="bg-green-100 p-3 rounded-lg">
+                  <Check className="w-6 h-6 text-green-600" />
                 </div>
+              </div>
+            </div>
+            <div className="bg-white rounded-xl shadow-sm p-4 border border-gray-200">
+              <div className="flex items-center justify-between">
                 <div>
-                  <label className="mb-1 block text-sm font-medium text-slate-700">Issuing Authority</label>
-                  <input
-                    type="text"
-                    value={licenseForm.issuing_authority}
-                    onChange={(e) => setLicenseForm({ ...licenseForm, issuing_authority: e.target.value })}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-emerald-500 focus:outline-none"
-                    placeholder="e.g., Municipal Corporation, Pollution Control Board"
-                  />
+                  <p className="text-sm text-gray-500">Pending</p>
+                  <p className="text-2xl font-bold text-red-600">{pendingCount}</p>
                 </div>
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-slate-700">Status</label>
-                  <select
-                    value={licenseForm.status}
-                    onChange={(e) => setLicenseForm({ ...licenseForm, status: e.target.value })}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-emerald-500 focus:outline-none"
-                  >
-                    <option value="active">Active</option>
-                    <option value="expiring">Expiring Soon</option>
-                    <option value="expired">Expired</option>
-                    <option value="pending">Pending Renewal</option>
-                  </select>
-                </div>
-                <div className="flex justify-end gap-3 pt-4">
-                  <button
-                    onClick={() => {
-                      setShowLicenseModal(false);
-                      resetLicenseForm();
-                    }}
-                    className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    onClick={editingLicense ? updateLicense : addLicense}
-                    disabled={loading}
-                    className="rounded-lg bg-gradient-to-r from-emerald-500 to-teal-600 px-4 py-2 text-sm font-semibold text-white hover:shadow-lg disabled:opacity-50"
-                  >
-                    {loading ? 'Saving...' : (editingLicense ? 'Update' : 'Add')}
-                  </button>
+                <div className="bg-red-100 p-3 rounded-lg">
+                  <Clock className="w-6 h-6 text-red-600" />
                 </div>
               </div>
             </div>
           </div>
         )}
 
-        {/* Bulk Import Modal */}
-        {showBulkModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 px-4 backdrop-blur-sm">
-            <div className="w-full max-w-2xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
-              <div className="bg-gradient-to-r from-emerald-500 to-teal-600 px-6 py-4">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-xl font-bold text-white">Bulk Import Licenses</h2>
+        {/* Success/Error Messages */}
+        {success && (
+          <div className="mb-6 bg-green-50 border border-green-200 text-green-800 px-4 py-3 rounded-xl flex items-center space-x-2 animate-fade-in">
+            <CheckCircle className="w-5 h-5 text-green-600" />
+            <span>{success}</span>
+          </div>
+        )}
+        {error && (
+          <div className="mb-6 bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-xl flex items-center space-x-2">
+            <AlertCircle className="w-5 h-5 text-red-600" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        {/* Form Section */}
+        {showForm && (
+          <div className="bg-white rounded-2xl shadow-lg p-6 mb-8 border border-gray-200 animate-slide-down">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-xl font-bold text-gray-900">
+                {isEditing ? 'Edit TDS Payment' : 'Create New TDS Payment'}
+              </h2>
+              <button
+                onClick={() => {
+                  setShowForm(false);
+                  resetForm();
+                }}
+                className="text-gray-400 hover:text-gray-600 transition-colors p-2 hover:bg-gray-100 rounded-lg"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {/* Payment Month */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Payment Month <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    name="payment_month"
+                    value={formData.payment_month}
+                    onChange={handleInputChange}
+                    required
+                    className="w-full px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all"
+                  >
+                    <option value="">Select month</option>
+                    {months.map(month => (
+                      <option key={month} value={month}>{month}</option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Due Date */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Due Date
+                  </label>
+                  <input
+                    type="date"
+                    name="due_date"
+                    value={formData.due_date}
+                    onChange={handleInputChange}
+                    className="w-full px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all"
+                  />
+                </div>
+
+                {/* Paid Date */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Paid Date
+                  </label>
+                  <input
+                    type="date"
+                    name="paid_date"
+                    value={formData.paid_date}
+                    onChange={handleInputChange}
+                    className="w-full px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all"
+                  />
+                </div>
+
+                {/* TDS Amount */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    TDS Amount (₹)
+                  </label>
+                  <input
+                    type="number"
+                    name="tds_amount"
+                    value={formData.tds_amount}
+                    onChange={handleInputChange}
+                    step="0.01"
+                    min="0"
+                    className="w-full px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all"
+                    placeholder="0.00"
+                  />
+                </div>
+              </div>
+
+              {/* Form Actions */}
+              <div className="flex items-center space-x-4 pt-4 border-t border-gray-200">
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="flex items-center space-x-2 bg-green-600 hover:bg-green-700 text-white px-6 py-2.5 rounded-xl transition-all shadow-md hover:shadow-lg disabled:opacity-50"
+                >
+                  <Save className="w-4 h-4" />
+                  <span>{isEditing ? 'Update Payment' : 'Create Payment'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowForm(false);
+                    resetForm();
+                  }}
+                  className="flex items-center space-x-2 border border-gray-300 hover:bg-gray-50 text-gray-700 px-6 py-2.5 rounded-xl transition-all"
+                >
+                  <X className="w-4 h-4" />
+                  <span>Cancel</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+
+        {/* Details View */}
+        {showDetails && viewingEntry && (
+          <div className="bg-white rounded-2xl shadow-lg p-6 mb-8 border border-gray-200 animate-slide-down">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-xl font-bold text-gray-900">TDS Payment Details</h2>
+              <div className="flex items-center space-x-3">
+                <button
+                  onClick={() => handleEdit(viewingEntry)}
+                  className="flex items-center space-x-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl transition-all"
+                >
+                  <Edit className="w-4 h-4" />
+                  <span>Edit</span>
+                </button>
+                <button
+                  onClick={() => setShowDetails(false)}
+                  className="text-gray-400 hover:text-gray-600 transition-colors p-2 hover:bg-gray-100 rounded-lg"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div className="bg-gray-50 rounded-xl p-4">
+                <label className="text-xs font-medium text-gray-500 uppercase">Payment Month</label>
+                <p className="text-lg font-semibold text-gray-900 mt-1">{viewingEntry.payment_month}</p>
+              </div>
+              <div className="bg-gray-50 rounded-xl p-4">
+                <label className="text-xs font-medium text-gray-500 uppercase">Status</label>
+                <p className="mt-1">
+                  <span className={`px-3 py-1 inline-flex text-sm leading-5 font-semibold rounded-full ${getStatusColor(viewingEntry)}`}>
+                    {getStatusText(viewingEntry)}
+                  </span>
+                </p>
+              </div>
+              <div className="bg-gray-50 rounded-xl p-4">
+                <label className="text-xs font-medium text-gray-500 uppercase">TDS Amount</label>
+                <p className="text-lg font-semibold text-green-600 mt-1">
+                  {formatCurrency(viewingEntry.tds_amount)}
+                </p>
+              </div>
+              <div className="bg-gray-50 rounded-xl p-4">
+                <label className="text-xs font-medium text-gray-500 uppercase">Due Date</label>
+                <p className="text-lg font-semibold text-gray-900 mt-1">
+                  {viewingEntry.due_date ? new Date(viewingEntry.due_date).toLocaleDateString() : 'N/A'}
+                </p>
+              </div>
+              <div className="bg-gray-50 rounded-xl p-4">
+                <label className="text-xs font-medium text-gray-500 uppercase">Paid Date</label>
+                <p className="text-lg font-semibold text-gray-900 mt-1">
+                  {viewingEntry.paid_date ? new Date(viewingEntry.paid_date).toLocaleDateString() : 'Not Paid'}
+                </p>
+              </div>
+              <div className="bg-gray-50 rounded-xl p-4">
+                <label className="text-xs font-medium text-gray-500 uppercase">Created At</label>
+                <p className="text-sm text-gray-700 mt-1">
+                  {new Date(viewingEntry.created_at).toLocaleString()}
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* List View */}
+        {!showForm && !showDetails && (
+          <div className="bg-white rounded-2xl shadow-lg overflow-hidden border border-gray-200">
+            {/* Search and Filter Bar */}
+            <div className="p-6 border-b border-gray-200 bg-gray-50">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+                <div className="flex-1 relative">
+                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
+                  <input
+                    type="text"
+                    placeholder="Search by month or amount..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all"
+                  />
+                </div>
+                <div className="flex items-center space-x-3">
+                  <select
+                    value={filterMonth}
+                    onChange={(e) => setFilterMonth(e.target.value)}
+                    className="px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all"
+                  >
+                    <option value="">All Months</option>
+                    {months.map(month => (
+                      <option key={month} value={month}>{month}</option>
+                    ))}
+                  </select>
+                  <select
+                    value={filterYear}
+                    onChange={(e) => setFilterYear(e.target.value)}
+                    className="px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all"
+                  >
+                    <option value="">All Years</option>
+                    {uniqueYears.map(year => (
+                      <option key={year} value={year}>{year}</option>
+                    ))}
+                  </select>
                   <button
                     onClick={() => {
-                      setShowBulkModal(false);
-                      setBulkData('');
+                      setSearchTerm('');
+                      setFilterMonth('');
+                      setFilterYear('');
                     }}
-                    className="rounded-lg bg-white/20 p-1 text-white hover:bg-white/30"
+                    className="px-4 py-2.5 text-gray-600 hover:bg-gray-200 rounded-xl transition-all"
                   >
-                    <X size={20} />
+                    <RefreshCw className="w-5 h-5" />
                   </button>
                 </div>
               </div>
-              <div className="p-6">
-                <textarea
-                  value={bulkData}
-                  onChange={(e) => setBulkData(e.target.value)}
-                  rows={10}
-                  className="w-full rounded-lg border border-slate-300 font-mono text-sm p-3 focus:border-emerald-500 focus:outline-none"
-                  placeholder={`[
-  {
-    "license_name": "Factory License",
-    "license_number": "FL/2024/001",
-    "issue_date": "2024-01-01",
-    "expiry_date": "2026-12-31",
-    "issuing_authority": "Municipal Corporation",
-    "status": "active"
-  }
-]`}
-                />
-                <div className="flex justify-end gap-3 mt-4">
-                  <button
-                    onClick={() => {
-                      setShowBulkModal(false);
-                      setBulkData('');
-                    }}
-                    className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    onClick={handleBulkImport}
-                    className="rounded-lg bg-gradient-to-r from-emerald-500 to-teal-600 px-4 py-2 text-sm font-semibold text-white"
-                  >
-                    Import
-                  </button>
+            </div>
+
+            {/* Entries Table */}
+            {loading ? (
+              <div className="flex items-center justify-center py-20">
+                <div className="flex items-center space-x-3">
+                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-green-600"></div>
+                  <span className="text-gray-500">Loading TDS payments...</span>
+                </div>
+              </div>
+            ) : filteredEntries.length === 0 ? (
+              <div className="text-center py-20">
+                <Receipt className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+                <h3 className="text-lg font-medium text-gray-900">No TDS payments found</h3>
+                <p className="text-gray-500 mt-1">Start by creating a new TDS payment entry</p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead className="bg-gray-50">
+                    <tr>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ID</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Month</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Due Date</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Paid Date</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Amount</th>
+                      <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-200">
+                    {filteredEntries.map((entry) => (
+                      <tr key={entry.tds_payment_id} className="hover:bg-gray-50 transition-colors">
+                        <td className="px-6 py-4 text-sm text-gray-500">#{entry.tds_payment_id}</td>
+                        <td className="px-6 py-4 text-sm font-medium text-gray-900">{entry.payment_month}</td>
+                        <td className="px-6 py-4 text-sm text-gray-600">
+                          {entry.due_date ? new Date(entry.due_date).toLocaleDateString() : 'N/A'}
+                        </td>
+                        <td className="px-6 py-4 text-sm text-gray-600">
+                          {entry.paid_date ? new Date(entry.paid_date).toLocaleDateString() : 'Not Paid'}
+                        </td>
+                        <td className="px-6 py-4">
+                          <span className={`px-3 py-1 inline-flex text-xs leading-5 font-semibold rounded-full ${getStatusColor(entry)}`}>
+                            {getStatusText(entry)}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 text-sm text-green-600 font-bold">
+                          {formatCurrency(entry.tds_amount)}
+                        </td>
+                        <td className="px-6 py-4 text-right">
+                          <div className="flex items-center justify-end space-x-2">
+                            <button
+                              onClick={() => handleViewDetails(entry)}
+                              className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-all"
+                              title="View Details"
+                            >
+                              <Eye className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={() => handleEdit(entry)}
+                              className="p-2 text-green-600 hover:bg-green-50 rounded-lg transition-all"
+                              title="Edit Entry"
+                            >
+                              <Edit className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {/* Footer Stats */}
+            <div className="px-6 py-4 bg-gray-50 border-t border-gray-200">
+              <div className="flex flex-wrap items-center justify-between text-sm text-gray-500 gap-2">
+                <span>Showing {filteredEntries.length} of {entries.length} TDS payments</span>
+                <div className="flex items-center space-x-4">
+                  <span className="flex items-center space-x-1">
+                    <div className="w-3 h-3 rounded-full bg-green-500"></div>
+                    <span>Paid</span>
+                  </span>
+                  <span className="flex items-center space-x-1">
+                    <div className="w-3 h-3 rounded-full bg-yellow-500"></div>
+                    <span>Delayed</span>
+                  </span>
+                  <span className="flex items-center space-x-1">
+                    <div className="w-3 h-3 rounded-full bg-red-500"></div>
+                    <span>Not Paid</span>
+                  </span>
+                  <span className="font-medium text-gray-700">
+                    Total: {formatCurrency(totalTDSAmount)}
+                  </span>
                 </div>
               </div>
             </div>
           </div>
         )}
       </div>
+
+      {/* CSS Animations */}
+      <style>{`
+        @keyframes slideDown {
+          from {
+            opacity: 0;
+            transform: translateY(-10px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+        @keyframes fadeIn {
+          from {
+            opacity: 0;
+          }
+          to {
+            opacity: 1;
+          }
+        }
+        .animate-slide-down {
+          animation: slideDown 0.3s ease-out;
+        }
+        .animate-fade-in {
+          animation: fadeIn 0.3s ease-out;
+        }
+      `}</style>
     </div>
   );
 };
 
-export default LicensesEnvironment;
+export default TDSMonthlyPayments;

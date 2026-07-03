@@ -9,9 +9,9 @@ import {
 const monthlyTDSRouter = express.Router();
 
 
-monthlyTDSRouter.post('/tds-payment', createTDSPayment);
-monthlyTDSRouter.put('/tds-payment/:id', updateTDSPayment);
-monthlyTDSRouter.get('/tds-payment/:id', getTDSPaymentById);
-monthlyTDSRouter.get('/tds-payments', getAllTDSPayments);
+monthlyTDSRouter.post('/', createTDSPayment);
+monthlyTDSRouter.put('/:id', updateTDSPayment);
+monthlyTDSRouter.get('/:id', getTDSPaymentById);
+monthlyTDSRouter.get('/', getAllTDSPayments);
 
 export default monthlyTDSRouter;
