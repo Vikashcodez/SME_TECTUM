@@ -794,21 +794,21 @@ CREATE TABLE IF NOT EXISTS pf_filing_tracker (
 );
 `);
 
-// // ESI Filing Tracker
-// await pool.query(`
-//     CREATE TABLE IF NOT EXISTS esi_filing_tracker (
-//     esi_filing_id SERIAL PRIMARY KEY,
-//     filing_month VARCHAR(20) NOT NULL,
-//     year INTEGER NOT NULL,
-//     due_date DATE,
-//     filed_date DATE,
-//     payment_due_date DATE,
-//     payment_date DATE,
-//     employer_contribution NUMERIC(18,2) DEFAULT 0,
-//     employee_contribution NUMERIC(18,2) DEFAULT 0,
-//     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-// );
-// `);
+// ESI Filing Tracker
+await pool.query(`
+    CREATE TABLE IF NOT EXISTS esi_filing_tracker (
+    esi_filing_id SERIAL PRIMARY KEY,
+    filing_month VARCHAR(20) NOT NULL,
+    year INTEGER NOT NULL,
+    due_date DATE,
+    filed_date DATE,
+    payment_due_date DATE,
+    payment_date DATE,
+    employer_contribution NUMERIC(18,2) DEFAULT 0,
+    employee_contribution NUMERIC(18,2) DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+`);
 
 
 // // TDS Monthly Payments
