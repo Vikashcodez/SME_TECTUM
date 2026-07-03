@@ -34,6 +34,7 @@ import RawMaterialManagement from './Pages/rawMaterials/rawMaterialMaster';
 import RawMaterialInventory from './Pages/rawMaterials/rawMaterialInventory';
 import ProductManagement from './Pages/rawMaterials/productMaster';
 import ComplianceManagement from './Pages/Compliance/ComplianceManagement';
+import PFFilingManagement from './Pages/Compliance/pfManagement';
 
 const FinanceEntryPage = () => {
   const navigate = useNavigate();
@@ -236,7 +237,7 @@ const App = () => {
             element={
               <ProtectedRoute>
                 <Layout title="GST Filing">
-                  <GSTFilingForm />
+                  <PFFilingManagement />
                 </Layout>
               </ProtectedRoute>
             }
