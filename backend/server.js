@@ -20,6 +20,7 @@ import rawMaterialRouter from './src/routes/RawMaterials/rawMaterial.Routes.js';
 import rawMaterialInventoryRouter from './src/routes/RawMaterials/rawMaterialInventory.Routes.js';
 import productMasterRouter from './src/routes/Products/productMaster.Routes.js';
 import monthlyComplianceRouter from './src/routes/compilance/monthlyCompliance.Routes.js'
+import PFfillingRouter from './src/routes/compilance/PFfilling.Routes.js'
 
 dotenv.config();
 
@@ -55,7 +56,8 @@ app.use('/api/customers', customerRouter);
 app.use('/api/raw-materials', rawMaterialRouter);
 app.use('/api/raw-material-inventory', rawMaterialInventoryRouter);
 app.use('/api/products', productMasterRouter);
-app.use('/api/compliance-monthly', monthlyComplianceRouter); // Add this line to include the monthly compliance routes
+app.use('/api/compliance-monthly', monthlyComplianceRouter);
+app.use('/api/pf-filing', PFfillingRouter);
 
 // Health check route
 app.get('/health', (req, res) => {
