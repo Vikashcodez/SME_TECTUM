@@ -55,7 +55,8 @@ const Sidebar = ({ isOpen, onClose }) => {
         { name: 'PF Filing', icon: <MdDashboard />, path: '/pf-filing-form' },
         { name: 'ESI Filing', icon: <MdDashboard />, path: '/esi-filing-form' },
         { name: 'TDS Filing', icon: <MdDashboard />, path: '/tds-filing-form' },
-        {name: 'TDS Quarterly Filing', icon: <MdDashboard />, path: '/tds-quarterly-filing-form' }
+        {name: 'TDS Quarterly Filing', icon: <MdDashboard />, path: '/tds-quarterly-filing-form' },
+        {name: 'Compliance & Licenses', icon: <MdDashboard />, path: '/compliance-licenses'}
         
       ]
     },

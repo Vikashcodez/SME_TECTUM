@@ -36,6 +36,7 @@ import ProductManagement from './Pages/rawMaterials/productMaster';
 import ComplianceManagement from './Pages/Compliance/ComplianceManagement';
 import PFFilingManagement from './Pages/Compliance/pfManagement';
 import TDSQuarterlyReturns from './Pages/Compliance/QuaterlyTDS';
+import ComplianceLicenses from './Pages/Compliance/Certification';
 
 const FinanceEntryPage = () => {
   const navigate = useNavigate();
@@ -261,6 +262,17 @@ const App = () => {
               <ProtectedRoute>
                 <Layout title="TDS Quarterly Filing">
                   <TDSQuarterlyReturns />
+                </Layout>
+              </ProtectedRoute>
+            }
+          /> 
+
+          <Route
+            path="/compliance-licenses"
+            element={
+              <ProtectedRoute>
+                <Layout title="Compliance & Licenses">
+                  <ComplianceLicenses />
                 </Layout>
               </ProtectedRoute>
             }

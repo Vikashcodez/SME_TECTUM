@@ -839,16 +839,15 @@ await pool.query(`
 `);
 
 
-// //Licenses & Certifications
-// await pool.query(`
-//     CREATE TABLE IF NOT EXISTS compliance_licenses (
-//     license_id SERIAL PRIMARY KEY,
-//     license_name VARCHAR(255) NOT NULL,
-//     expiry_date DATE,
-//     status VARCHAR(20), -- Valid, Expiring Soon, Expired
-//     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-// );
-// `);
+//Licenses & Certifications
+await pool.query(`
+    CREATE TABLE IF NOT EXISTS compliance_licenses (
+    license_id SERIAL PRIMARY KEY,
+    license_name VARCHAR(255) NOT NULL,
+    expiry_date DATE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+`);
 
 
 

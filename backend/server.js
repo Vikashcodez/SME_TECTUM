@@ -24,6 +24,7 @@ import PFfillingRouter from './src/routes/compilance/PFfilling.Routes.js'
 import ESIfillingRouter from './src/routes/compilance/ESIfilling.Routes.js'
 import monthlyTDSRoute from './src/routes/compilance/MonthlyTDS.Routes.js';
 import quaterlyTDSRouter from './src/routes/compilance/quaterlyTDS.Routes.js';
+import cerficationRouter from './src/routes/compilance/Certifications.Routes.js';
 
 dotenv.config();
 
@@ -64,6 +65,7 @@ app.use('/api/pf-filing', PFfillingRouter);
 app.use('/api/esi-filing', ESIfillingRouter); 
 app.use('/api/tds-payment', monthlyTDSRoute);
 app.use('/api/tds-quarterly', quaterlyTDSRouter);
+app.use('/api/compliance-certifications', cerficationRouter);
 
 // Health check route
 app.get('/health', (req, res) => {
