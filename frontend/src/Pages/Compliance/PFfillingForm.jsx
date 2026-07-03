@@ -99,9 +99,25 @@ const PFFilingsForm = () => {
     try {
       const response = await fetch(`${BaseUrl}/pf-filings?company_id=${companyId}&year=${selectedYear}`);
       const data = await response.json();
+      
+      console.log('API Response:', data); // Debug log
+      
       if (data.success && data.data) {
+        // Check if entries have company_id field
+        const entriesData = data.data;
+        let filteredData = entriesData;
+        
+        // Only filter by company_id if entries have the field
+        if (entriesData.length > 0 && entriesData[0].company_id !== undefined) {
+          filteredData = companyId 
+            ? entriesData.filter(entry => entry.company_id === parseInt(companyId))
+            : entriesData;
+        }
+        
+        console.log('Filtered Data:', filteredData); // Debug log
+        
         const updatedEntries = { ...entries };
-        data.data.forEach(entry => {
+        filteredData.forEach(entry => {
           if (updatedEntries[entry.month]) {
             updatedEntries[entry.month] = { ...updatedEntries[entry.month], ...entry };
           }
@@ -142,10 +158,13 @@ const PFFilingsForm = () => {
       
       const method = entry.filing_id ? 'PUT' : 'POST';
       
+      // Prepare data - only include company_id if it exists in the entry
+      const saveData = { ...entry };
+      
       const response = await fetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(entry)
+        body: JSON.stringify(saveData)
       });
       
       const data = await response.json();
@@ -179,10 +198,12 @@ const PFFilingsForm = () => {
           
           const method = entry.filing_id ? 'PUT' : 'POST';
           
+          const saveData = { ...entry };
+          
           savePromises.push(fetch(url, {
             method,
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(entry)
+            body: JSON.stringify(saveData)
           }));
         }
       }

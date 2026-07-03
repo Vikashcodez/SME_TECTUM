@@ -6,27 +6,25 @@ const Layout = ({ children, title = "Dashboard Overview" }) => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   return (
-    <div className="min-h-screen bg-slate-100 font-sans text-slate-800">
+    <div className="min-h-screen bg-slate-50 font-sans text-slate-800 antialiased">
       
-      {/* Mobile Overlay */}
-      {sidebarOpen && (
-        <div 
-          className="fixed inset-0 z-20 bg-black/50 transition-opacity lg:hidden" 
-          onClick={() => setSidebarOpen(false)}
-        ></div>
-      )}
-
-      {/* Sidebar */}
+      {/* 
+        Sidebar Component 
+        It now handles its own mobile overlay, so we don't need a duplicate one here.
+      */}
       <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
-      {/* Main Content */}
-      <div className="lg:pl-64 flex flex-col flex-1">
+      {/* 
+        Main Content Area 
+        lg:pl-72 perfectly matches the w-72 width of the new sidebar.
+      */}
+      <div className="lg:pl-72 flex flex-col flex-1 min-h-screen">
         
         {/* Header */}
         <Header onMenuClick={() => setSidebarOpen(true)} title={title} />
 
-        {/* Main Content Area */}
-        <main className="flex-1 p-6">
+        {/* Main Content Area with responsive padding */}
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 transition-all duration-300">
           {children}
         </main>
       </div>

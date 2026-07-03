@@ -66,11 +66,33 @@ const ComplianceManagement = () => {
     setLoading(true);
     try {
       const response = await axios.get(API_URL);
-      setEntries(response.data.data || []);
+      
+      console.log('API Response:', response.data); // Debug log
+      
+      // Get data from response
+      const entriesData = response.data?.data || [];
+      
+      console.log('Entries Data:', entriesData); // Debug log
+      
+      // Filter entries by company_id if user has one AND if the entry has company_id field
+      let filteredData = entriesData;
+      
+      // Check if the first entry has company_id field
+      if (entriesData.length > 0 && entriesData[0].company_id !== undefined) {
+        // Filter by company_id
+        filteredData = company_id 
+          ? entriesData.filter(entry => entry.company_id === parseInt(company_id))
+          : entriesData;
+      }
+      
+      console.log('Filtered Data:', filteredData); // Debug log
+      
+      setEntries(filteredData || []);
       setError('');
     } catch (err) {
+      console.error('API Error:', err);
       setError('Failed to fetch entries');
-      console.error(err);
+      setEntries([]);
     } finally {
       setLoading(false);
     }
@@ -78,7 +100,7 @@ const ComplianceManagement = () => {
 
   useEffect(() => {
     fetchEntries();
-  }, []);
+  }, [company_id]);
 
   // Update formData when user changes
   useEffect(() => {
@@ -130,7 +152,7 @@ const ComplianceManagement = () => {
       // Prepare data with company_id from context
       const submitData = {
         ...formData,
-        company_id: company_id,
+        company_id: company_id || null,
         created_by: user?.user_id || 1
       };
 
@@ -143,11 +165,13 @@ const ComplianceManagement = () => {
         setEntries(entries.map(entry => 
           entry.compliance_id === selectedEntry.compliance_id ? response.data.data : entry
         ));
+        fetchEntries(); // Refresh data
       } else {
         // Create
         const response = await axios.post(API_URL, submitData);
         setSuccess('Entry created successfully!');
         setEntries([response.data.data, ...entries]);
+        fetchEntries(); // Refresh data
       }
 
       setTimeout(() => {
@@ -198,13 +222,16 @@ const ComplianceManagement = () => {
       entry.financial_year?.toString().includes(searchTerm);
     const matchesStatus = filterStatus ? entry.gst_compliance_status === filterStatus : true;
     const matchesYear = filterYear ? entry.financial_year === parseInt(filterYear) : true;
-    // Filter by company_id if user has a specific company
-    const matchesCompany = company_id ? entry.company_id === parseInt(company_id) : true;
+    // Filter by company_id if user has a specific company AND if entry has company_id field
+    let matchesCompany = true;
+    if (company_id && entry.company_id !== undefined) {
+      matchesCompany = entry.company_id === parseInt(company_id);
+    }
     return matchesSearch && matchesStatus && matchesYear && matchesCompany;
   });
 
   // Get unique years for filter
-  const uniqueYears = [...new Set(entries.map(e => e.financial_year))].sort().reverse();
+  const uniqueYears = [...new Set(entries.map(e => e.financial_year))].filter(Boolean).sort().reverse();
 
   // Status badge colors
   const getStatusColor = (status) => {
@@ -238,6 +265,9 @@ const ComplianceManagement = () => {
               <div>
                 <h1 className="text-2xl font-bold text-gray-900">Compliance Management</h1>
                 <p className="text-sm text-gray-500">Manage monthly compliance entries for companies</p>
+                {company_id && (
+                  <p className="text-xs text-gray-400 mt-1">Company ID: {company_id}</p>
+                )}
               </div>
             </div>
             <button

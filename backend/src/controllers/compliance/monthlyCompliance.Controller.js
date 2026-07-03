@@ -194,3 +194,130 @@ export const getComplianceEntry = async (req, res) => {
         });
     }
 };
+
+// Get all compliance entries with optional filtering
+export const getAllComplianceEntries = async (req, res) => {
+    try {
+        const { 
+            company_id, 
+            financial_year, 
+            gst_compliance_status,
+            license_status,
+            limit = 100,
+            offset = 0,
+            search
+        } = req.query;
+
+        let query = `
+            SELECT 
+                mce.*,
+                c.company_name
+            FROM monthly_compliance_entries mce
+            LEFT JOIN company c ON mce.company_id = c.company_id
+            LEFT JOIN users u ON mce.created_by = u.user_id
+            WHERE 1=1
+        `;
+
+        const values = [];
+        let paramCount = 1;
+
+        // Add filters if provided
+        if (company_id) {
+            query += ` AND mce.company_id = $${paramCount}`;
+            values.push(company_id);
+            paramCount++;
+        }
+
+        if (financial_year) {
+            query += ` AND mce.financial_year = $${paramCount}`;
+            values.push(financial_year);
+            paramCount++;
+        }
+
+        if (gst_compliance_status) {
+            query += ` AND mce.gst_compliance_status = $${paramCount}`;
+            values.push(gst_compliance_status);
+            paramCount++;
+        }
+
+        if (license_status) {
+            query += ` AND mce.license_status = $${paramCount}`;
+            values.push(license_status);
+            paramCount++;
+        }
+
+        if (search) {
+            query += ` AND (c.company_name ILIKE $${paramCount} OR mce.financial_year::text ILIKE $${paramCount})`;
+            values.push(`%${search}%`);
+            paramCount++;
+        }
+
+        // Add sorting and pagination
+        query += ` ORDER BY mce.created_at DESC LIMIT $${paramCount} OFFSET $${paramCount + 1}`;
+        values.push(limit, offset);
+
+        const result = await pool.query(query, values);
+        
+        // Get total count for pagination
+        let countQuery = `
+            SELECT COUNT(*) as total 
+            FROM monthly_compliance_entries mce
+            LEFT JOIN company c ON mce.company_id = c.company_id
+            WHERE 1=1
+        `;
+        
+        if (company_id) {
+            countQuery += ` AND mce.company_id = ${company_id}`;
+        }
+        if (financial_year) {
+            countQuery += ` AND mce.financial_year = ${financial_year}`;
+        }
+        if (gst_compliance_status) {
+            countQuery += ` AND mce.gst_compliance_status = '${gst_compliance_status}'`;
+        }
+        if (license_status) {
+            countQuery += ` AND mce.license_status = '${license_status}'`;
+        }
+        if (search) {
+            countQuery += ` AND (c.company_name ILIKE '%${search}%' OR mce.financial_year::text ILIKE '%${search}%')`;
+        }
+
+        const countResult = await pool.query(countQuery);
+        const total = parseInt(countResult.rows[0].total);
+
+        // Get status counts for dashboard
+        const statusCountQuery = `
+            SELECT 
+                COUNT(CASE WHEN gst_compliance_status = 'Fully Compliant' THEN 1 END) as fully_compliant,
+                COUNT(CASE WHEN gst_compliance_status = 'Partially Compliant' THEN 1 END) as partially_compliant
+            FROM monthly_compliance_entries mce
+            WHERE 1=1
+        `;
+        
+        if (company_id) {
+            statusCountQuery += ` AND mce.company_id = ${company_id}`;
+        }
+        
+        const statusCountResult = await pool.query(statusCountQuery);
+
+        res.status(200).json({
+            success: true,
+            data: result.rows,
+            pagination: {
+                total,
+                limit: parseInt(limit),
+                offset: parseInt(offset),
+                currentPage: Math.floor(offset / limit) + 1,
+                totalPages: Math.ceil(total / limit)
+            },
+            status_counts: statusCountResult.rows[0]
+        });
+    } catch (error) {
+        console.error('Error fetching compliance entries:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Failed to fetch compliance entries',
+            error: error.message
+        });
+    }
+};

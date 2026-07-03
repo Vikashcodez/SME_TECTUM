@@ -65,15 +65,33 @@ const TDSMonthlyPayments = () => {
     setLoading(true);
     try {
       const response = await axios.get(API_URL);
-      // Filter entries by company_id if user has one
-      const filteredData = company_id 
-        ? response.data.data.filter(entry => entry.company_id === parseInt(company_id))
-        : response.data.data;
+      
+      console.log('API Response:', response.data); // Debug log
+      
+      // Get data from response
+      const entriesData = response.data?.data || [];
+      
+      console.log('Entries Data:', entriesData); // Debug log
+      
+      // Filter entries by company_id if user has one AND if the entry has company_id field
+      let filteredData = entriesData;
+      
+      // Check if the first entry has company_id field
+      if (entriesData.length > 0 && entriesData[0].company_id !== undefined) {
+        // Filter by company_id
+        filteredData = company_id 
+          ? entriesData.filter(entry => entry.company_id === parseInt(company_id))
+          : entriesData;
+      }
+      
+      console.log('Filtered Data:', filteredData); // Debug log
+      
       setEntries(filteredData || []);
       setError('');
     } catch (err) {
+      console.error('API Error:', err);
       setError('Failed to fetch TDS payment entries');
-      console.error(err);
+      setEntries([]);
     } finally {
       setLoading(false);
     }
@@ -116,7 +134,7 @@ const TDSMonthlyPayments = () => {
     try {
       const submitData = {
         ...formData,
-        company_id: company_id
+        company_id: company_id || null
       };
 
       if (isEditing && selectedEntry) {
@@ -137,6 +155,7 @@ const TDSMonthlyPayments = () => {
         setShowForm(false);
         resetForm();
         setSuccess('');
+        fetchEntries(); // Refresh to update data
       }, 1500);
     } catch (err) {
       setError(err.response?.data?.message || 'Operation failed');
@@ -172,7 +191,7 @@ const TDSMonthlyPayments = () => {
       entry.payment_month?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       entry.tds_amount?.toString().includes(searchTerm);
     const matchesMonth = filterMonth ? entry.payment_month === filterMonth : true;
-    const matchesYear = filterYear ? new Date(entry.due_date).getFullYear() === parseInt(filterYear) : true;
+    const matchesYear = filterYear && entry.due_date ? new Date(entry.due_date).getFullYear() === parseInt(filterYear) : true;
     return matchesSearch && matchesMonth && matchesYear;
   });
 

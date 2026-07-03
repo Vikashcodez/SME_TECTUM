@@ -64,16 +64,42 @@ const ComplianceLicenses = () => {
     setLoading(true);
     try {
       const response = await axios.get(API_URL);
-      // Filter entries by company_id if user has one
-      const filteredData = company_id 
-        ? response.data.data.filter(entry => entry.company_id === parseInt(company_id))
-        : response.data.data;
+      
+      console.log('API Response:', response.data); // Debug log
+      
+      // Get data from response
+      const entriesData = response.data?.data || [];
+      const statusData = response.data?.status_counts || { expired: 0, expiring_soon: 0, valid: 0 };
+      
+      console.log('Entries Data:', entriesData); // Debug log
+      
+      // Convert status counts to numbers (they come as strings from API)
+      setStatusCounts({
+        expired: parseInt(statusData.expired) || 0,
+        expiring_soon: parseInt(statusData.expiring_soon) || 0,
+        valid: parseInt(statusData.valid) || 0
+      });
+      
+      // Filter entries by company_id if user has one AND if the entry has company_id field
+      // If entries don't have company_id, show all entries
+      let filteredData = entriesData;
+      
+      // Check if the first entry has company_id field
+      if (entriesData.length > 0 && entriesData[0].company_id !== undefined) {
+        // Filter by company_id
+        filteredData = company_id 
+          ? entriesData.filter(entry => entry.company_id === parseInt(company_id))
+          : entriesData;
+      }
+      
+      console.log('Filtered Data:', filteredData); // Debug log
+      
       setEntries(filteredData || []);
-      setStatusCounts(response.data.status_counts || { expired: 0, expiring_soon: 0, valid: 0 });
       setError('');
     } catch (err) {
+      console.error('API Error:', err);
       setError('Failed to fetch compliance licenses');
-      console.error(err);
+      setEntries([]);
     } finally {
       setLoading(false);
     }
@@ -114,7 +140,7 @@ const ComplianceLicenses = () => {
     try {
       const submitData = {
         ...formData,
-        company_id: company_id
+        company_id: company_id || null
       };
 
       if (isEditing && selectedEntry) {
@@ -170,16 +196,18 @@ const ComplianceLicenses = () => {
     
     // Status filtering
     let matchesStatus = true;
-    const currentDate = new Date();
-    const expiryDate = new Date(entry.expiry_date);
-    const daysUntilExpiry = Math.ceil((expiryDate - currentDate) / (1000 * 60 * 60 * 24));
-    
-    if (filterStatus === 'expired') {
-      matchesStatus = daysUntilExpiry < 0;
-    } else if (filterStatus === 'expiring_soon') {
-      matchesStatus = daysUntilExpiry >= 0 && daysUntilExpiry <= 30;
-    } else if (filterStatus === 'valid') {
-      matchesStatus = daysUntilExpiry > 30;
+    if (entry.expiry_date) {
+      const currentDate = new Date();
+      const expiryDate = new Date(entry.expiry_date);
+      const daysUntilExpiry = Math.ceil((expiryDate - currentDate) / (1000 * 60 * 60 * 24));
+      
+      if (filterStatus === 'expired') {
+        matchesStatus = daysUntilExpiry < 0;
+      } else if (filterStatus === 'expiring_soon') {
+        matchesStatus = daysUntilExpiry >= 0 && daysUntilExpiry <= 30;
+      } else if (filterStatus === 'valid') {
+        matchesStatus = daysUntilExpiry > 30;
+      }
     }
     
     return matchesSearch && matchesStatus;
@@ -187,6 +215,10 @@ const ComplianceLicenses = () => {
 
   // Get license status
   const getLicenseStatus = (expiryDate) => {
+    if (!expiryDate) {
+      return { status: 'N/A', color: 'bg-gray-100 text-gray-800', days: 'N/A' };
+    }
+    
     const currentDate = new Date();
     const expiry = new Date(expiryDate);
     const daysUntilExpiry = Math.ceil((expiry - currentDate) / (1000 * 60 * 60 * 24));
@@ -250,7 +282,7 @@ const ComplianceLicenses = () => {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm text-gray-500">Valid Licenses</p>
-                  <p className="text-2xl font-bold text-green-600">{statusCounts.valid || 0}</p>
+                  <p className="text-2xl font-bold text-green-600">{statusCounts.valid}</p>
                 </div>
                 <div className="bg-green-100 p-3 rounded-lg">
                   <CheckCircleIcon className="w-6 h-6 text-green-600" />
@@ -261,7 +293,7 @@ const ComplianceLicenses = () => {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm text-gray-500">Expiring Soon</p>
-                  <p className="text-2xl font-bold text-yellow-600">{statusCounts.expiring_soon || 0}</p>
+                  <p className="text-2xl font-bold text-yellow-600">{statusCounts.expiring_soon}</p>
                 </div>
                 <div className="bg-yellow-100 p-3 rounded-lg">
                   <AlertTriangle className="w-6 h-6 text-yellow-600" />
@@ -272,7 +304,7 @@ const ComplianceLicenses = () => {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm text-gray-500">Expired Licenses</p>
-                  <p className="text-2xl font-bold text-red-600">{statusCounts.expired || 0}</p>
+                  <p className="text-2xl font-bold text-red-600">{statusCounts.expired}</p>
                 </div>
                 <div className="bg-red-100 p-3 rounded-lg">
                   <X className="w-6 h-6 text-red-600" />
@@ -517,7 +549,11 @@ const ComplianceLicenses = () => {
                           </td>
                           <td className="px-6 py-4 text-sm text-gray-600">
                             {entry.expiry_date ? (
-                              <span className={status.days < 0 ? 'text-red-600 font-bold' : status.days <= 30 ? 'text-yellow-600 font-bold' : 'text-green-600'}>
+                              <span className={
+                                status.days < 0 ? 'text-red-600 font-bold' : 
+                                status.days <= 30 ? 'text-yellow-600 font-bold' : 
+                                'text-green-600'
+                              }>
                                 {status.days} days
                               </span>
                             ) : 'N/A'}
@@ -555,15 +591,15 @@ const ComplianceLicenses = () => {
                 <div className="flex items-center space-x-4">
                   <span className="flex items-center space-x-1">
                     <div className="w-3 h-3 rounded-full bg-green-500"></div>
-                    <span>Valid ({statusCounts.valid || 0})</span>
+                    <span>Valid ({statusCounts.valid})</span>
                   </span>
                   <span className="flex items-center space-x-1">
                     <div className="w-3 h-3 rounded-full bg-yellow-500"></div>
-                    <span>Expiring Soon ({statusCounts.expiring_soon || 0})</span>
+                    <span>Expiring Soon ({statusCounts.expiring_soon})</span>
                   </span>
                   <span className="flex items-center space-x-1">
                     <div className="w-3 h-3 rounded-full bg-red-500"></div>
-                    <span>Expired ({statusCounts.expired || 0})</span>
+                    <span>Expired ({statusCounts.expired})</span>
                   </span>
                 </div>
               </div>
