@@ -22,8 +22,6 @@ import {
 
 import { AuthContext } from '../../context/AuthContext';
 
-const API_URL = 'http://localhost:5000/api/compliance-monthly'; 
-
 const ComplianceManagement = () => {
   // State for entries list
   const [entries, setEntries] = useState([]);
@@ -32,6 +30,8 @@ const ComplianceManagement = () => {
   const [success, setSuccess] = useState('');
   const { user } = useContext(AuthContext);
   const company_id = user?.company_id || '';
+
+  const API_URL = 'http://localhost:5000/api/compliance-monthly';  
   
   // State for form
   const [showForm, setShowForm] = useState(false);
@@ -60,34 +60,74 @@ const ComplianceManagement = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
   const [filterYear, setFilterYear] = useState('');
+  
+  // State for pagination
+  const [pagination, setPagination] = useState({
+    limit: 10,
+    offset: 0,
+    total: 0,
+    currentPage: 1,
+    totalPages: 1
+  });
 
-  // Fetch all entries
+  // Fetch all entries with query parameters
   const fetchEntries = async () => {
     setLoading(true);
     try {
-      const response = await axios.get(API_URL);
+      // Build query parameters
+      const params = new URLSearchParams();
+      
+      // Always include company_id if available
+      if (company_id) {
+        params.append('company_id', company_id);
+      }
+      
+      // Add filters
+      if (filterYear) {
+        params.append('financial_year', filterYear);
+      }
+      
+      if (filterStatus) {
+        params.append('gst_compliance_status', filterStatus);
+      }
+      
+      if (searchTerm) {
+        params.append('search', searchTerm);
+      }
+      
+      // Add pagination
+      params.append('limit', pagination.limit);
+      params.append('offset', pagination.offset);
+      
+      const url = `${API_URL}?${params.toString()}`;
+      console.log('Fetching URL:', url); // Debug log
+      
+      const response = await axios.get(url);
       
       console.log('API Response:', response.data); // Debug log
       
       // Get data from response
       const entriesData = response.data?.data || [];
+      const paginationData = response.data?.pagination || {};
+      const statusCounts = response.data?.status_counts || {};
       
       console.log('Entries Data:', entriesData); // Debug log
+      console.log('Pagination:', paginationData);
+      console.log('Status Counts:', statusCounts);
       
-      // Filter entries by company_id if user has one AND if the entry has company_id field
-      let filteredData = entriesData;
+      setEntries(entriesData);
       
-      // Check if the first entry has company_id field
-      if (entriesData.length > 0 && entriesData[0].company_id !== undefined) {
-        // Filter by company_id
-        filteredData = company_id 
-          ? entriesData.filter(entry => entry.company_id === parseInt(company_id))
-          : entriesData;
-      }
+      // Update pagination state
+      setPagination(prev => ({
+        ...prev,
+        total: paginationData.total || 0,
+        totalPages: paginationData.totalPages || 1,
+        currentPage: paginationData.currentPage || 1
+      }));
       
-      console.log('Filtered Data:', filteredData); // Debug log
+      // You can also store status counts if needed
+      // setStatusCounts(statusCounts);
       
-      setEntries(filteredData || []);
       setError('');
     } catch (err) {
       console.error('API Error:', err);
@@ -98,9 +138,10 @@ const ComplianceManagement = () => {
     }
   };
 
+  // Fetch entries when dependencies change
   useEffect(() => {
     fetchEntries();
-  }, [company_id]);
+  }, [company_id, filterYear, filterStatus, searchTerm, pagination.offset, pagination.limit]);
 
   // Update formData when user changes
   useEffect(() => {
@@ -162,16 +203,14 @@ const ComplianceManagement = () => {
         delete updateData.company_id; // Remove company_id from update
         const response = await axios.put(`${API_URL}/${selectedEntry.compliance_id}`, updateData);
         setSuccess('Entry updated successfully!');
-        setEntries(entries.map(entry => 
-          entry.compliance_id === selectedEntry.compliance_id ? response.data.data : entry
-        ));
-        fetchEntries(); // Refresh data
+        await fetchEntries(); // Refresh data
       } else {
         // Create
         const response = await axios.post(API_URL, submitData);
         setSuccess('Entry created successfully!');
-        setEntries([response.data.data, ...entries]);
-        fetchEntries(); // Refresh data
+        // Reset to first page to see new entry
+        setPagination(prev => ({ ...prev, offset: 0 }));
+        await fetchEntries(); // Refresh data
       }
 
       setTimeout(() => {
@@ -215,22 +254,28 @@ const ComplianceManagement = () => {
     setShowForm(false);
   };
 
-  // Filter entries
-  const filteredEntries = entries.filter(entry => {
-    const matchesSearch = 
-      entry.company_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      entry.financial_year?.toString().includes(searchTerm);
-    const matchesStatus = filterStatus ? entry.gst_compliance_status === filterStatus : true;
-    const matchesYear = filterYear ? entry.financial_year === parseInt(filterYear) : true;
-    // Filter by company_id if user has a specific company AND if entry has company_id field
-    let matchesCompany = true;
-    if (company_id && entry.company_id !== undefined) {
-      matchesCompany = entry.company_id === parseInt(company_id);
-    }
-    return matchesSearch && matchesStatus && matchesYear && matchesCompany;
-  });
+  // Handle page change
+  const handlePageChange = (newPage) => {
+    const newOffset = (newPage - 1) * pagination.limit;
+    setPagination(prev => ({
+      ...prev,
+      offset: newOffset,
+      currentPage: newPage
+    }));
+  };
+
+  // Handle limit change
+  const handleLimitChange = (newLimit) => {
+    setPagination(prev => ({
+      ...prev,
+      limit: newLimit,
+      offset: 0,
+      currentPage: 1
+    }));
+  };
 
   // Get unique years for filter
+  // Note: This now comes from the API, but we can still compute from entries
   const uniqueYears = [...new Set(entries.map(e => e.financial_year))].filter(Boolean).sort().reverse();
 
   // Status badge colors
@@ -691,6 +736,7 @@ const ComplianceManagement = () => {
                       setSearchTerm('');
                       setFilterStatus('');
                       setFilterYear('');
+                      setPagination(prev => ({ ...prev, offset: 0, currentPage: 1 }));
                     }}
                     className="px-4 py-2.5 text-gray-600 hover:bg-gray-200 rounded-xl transition-all"
                   >
@@ -708,7 +754,7 @@ const ComplianceManagement = () => {
                   <span className="text-gray-500">Loading entries...</span>
                 </div>
               </div>
-            ) : filteredEntries.length === 0 ? (
+            ) : entries.length === 0 ? (
               <div className="text-center py-20">
                 <FileText className="w-16 h-16 text-gray-300 mx-auto mb-4" />
                 <h3 className="text-lg font-medium text-gray-900">No entries found</h3>
@@ -729,7 +775,7 @@ const ComplianceManagement = () => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-200">
-                    {filteredEntries.map((entry) => (
+                    {entries.map((entry) => (
                       <tr key={entry.compliance_id} className="hover:bg-gray-50 transition-colors">
                         <td className="px-6 py-4 text-sm text-gray-500">#{entry.compliance_id}</td>
                         <td className="px-6 py-4">
@@ -781,17 +827,50 @@ const ComplianceManagement = () => {
               </div>
             )}
 
-            {/* Footer Stats */}
+            {/* Footer Stats with Pagination */}
             <div className="px-6 py-4 bg-gray-50 border-t border-gray-200">
-              <div className="flex items-center justify-between text-sm text-gray-500">
-                <span>Showing {filteredEntries.length} of {entries.length} entries</span>
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div className="text-sm text-gray-500">
+                  Showing {entries.length} of {pagination.total} entries
+                </div>
+                
+                {/* Pagination Controls */}
+                {pagination.totalPages > 1 && (
+                  <div className="flex items-center space-x-2">
+                    <button
+                      onClick={() => handlePageChange(pagination.currentPage - 1)}
+                      disabled={pagination.currentPage === 1}
+                      className="px-3 py-1 border border-gray-300 rounded-lg hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                    >
+                      Previous
+                    </button>
+                    <span className="text-sm text-gray-600">
+                      Page {pagination.currentPage} of {pagination.totalPages}
+                    </span>
+                    <button
+                      onClick={() => handlePageChange(pagination.currentPage + 1)}
+                      disabled={pagination.currentPage === pagination.totalPages}
+                      className="px-3 py-1 border border-gray-300 rounded-lg hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                    >
+                      Next
+                    </button>
+                  </div>
+                )}
+                
+                {/* Limit selector */}
                 <div className="flex items-center space-x-2">
-                  <span className="px-3 py-1 bg-green-100 text-green-800 rounded-full text-xs font-semibold">
-                    {entries.filter(e => e.gst_compliance_status === 'Fully Compliant').length} Fully Compliant
-                  </span>
-                  <span className="px-3 py-1 bg-yellow-100 text-yellow-800 rounded-full text-xs font-semibold">
-                    {entries.filter(e => e.gst_compliance_status === 'Partially Compliant').length} Partially Compliant
-                  </span>
+                  <span className="text-sm text-gray-500">Show:</span>
+                  <select
+                    value={pagination.limit}
+                    onChange={(e) => handleLimitChange(Number(e.target.value))}
+                    className="px-2 py-1 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-green-500"
+                  >
+                    <option value={5}>5</option>
+                    <option value={10}>10</option>
+                    <option value={25}>25</option>
+                    <option value={50}>50</option>
+                    <option value={100}>100</option>
+                  </select>
                 </div>
               </div>
             </div>

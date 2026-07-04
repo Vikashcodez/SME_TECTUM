@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 
 import { AuthContext } from '../../context/AuthContext';
+//const {user} = useContext(AuthContext);
 
 const API_URL = 'http://localhost:5000/api/esi-filing';
 
@@ -71,25 +72,29 @@ const ESIFilingManagement = () => {
     try {
       const response = await axios.get(API_URL);
       
-      console.log('API Response:', response.data); // Debug log
+      const allEntries = response.data?.data || [];
       
-      // Get data from response
-      const entriesData = response.data?.data || [];
+      console.log('All entries:', allEntries);
+      console.log('User company_id:', company_id);
       
-      console.log('Entries Data:', entriesData); // Debug log
+      let filteredData = [];
       
-      // Filter entries by company_id if user has one AND if the entry has company_id field
-      let filteredData = entriesData;
-      
-      // Check if the first entry has company_id field
-      if (entriesData.length > 0 && entriesData[0].company_id !== undefined) {
-        // Filter by company_id
-        filteredData = company_id 
-          ? entriesData.filter(entry => entry.company_id === parseInt(company_id))
-          : entriesData;
+      if (company_id) {
+        // Filter: Show entries where company_id matches OR entry has no company_id (existing data)
+        filteredData = allEntries.filter(entry => {
+          // If entry has company_id, check if it matches user's company
+          if (entry.company_id !== undefined && entry.company_id !== null) {
+            return entry.company_id === parseInt(company_id);
+          }
+          // If entry has NO company_id, show it (existing data)
+          return true;
+        });
+      } else {
+        // If user has no company_id, show all entries
+        filteredData = allEntries;
       }
       
-      console.log('Filtered Data:', filteredData); // Debug log
+      console.log('Filtered data:', filteredData);
       
       setEntries(filteredData || []);
       setError('');
@@ -147,14 +152,12 @@ const ESIFilingManagement = () => {
       };
 
       if (isEditing && selectedEntry) {
-        // Update
         const response = await axios.put(`${API_URL}/${selectedEntry.esi_filing_id}`, submitData);
         setSuccess('ESI filing updated successfully!');
         setEntries(entries.map(entry => 
           entry.esi_filing_id === selectedEntry.esi_filing_id ? response.data.data : entry
         ));
       } else {
-        // Create
         const response = await axios.post(API_URL, submitData);
         setSuccess('ESI filing created successfully!');
         setEntries([response.data.data, ...entries]);
@@ -164,7 +167,7 @@ const ESIFilingManagement = () => {
         setShowForm(false);
         resetForm();
         setSuccess('');
-        fetchEntries(); // Refresh to update data
+        fetchEntries();
       }, 1500);
     } catch (err) {
       setError(err.response?.data?.message || 'Operation failed');
@@ -175,6 +178,14 @@ const ESIFilingManagement = () => {
 
   // Handle edit
   const handleEdit = (entry) => {
+    // If entry has company_id and it doesn't match user's company, block edit
+    if (entry.company_id !== undefined && entry.company_id !== null && company_id) {
+      if (entry.company_id !== parseInt(company_id)) {
+        setError('You are not authorized to edit this entry');
+        return;
+      }
+    }
+    
     setSelectedEntry(entry);
     setFormData({
       filing_month: entry.filing_month || '',
@@ -193,12 +204,19 @@ const ESIFilingManagement = () => {
 
   // Handle view details
   const handleViewDetails = (entry) => {
+    // If entry has company_id and it doesn't match user's company, block view
+    if (entry.company_id !== undefined && entry.company_id !== null && company_id) {
+      if (entry.company_id !== parseInt(company_id)) {
+        setError('You are not authorized to view this entry');
+        return;
+      }
+    }
     setViewingEntry(entry);
     setShowDetails(true);
     setShowForm(false);
   };
 
-  // Filter entries
+  // Filter entries (search and filter)
   const filteredEntries = entries.filter(entry => {
     const matchesSearch = 
       entry.filing_month?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -209,7 +227,7 @@ const ESIFilingManagement = () => {
   });
 
   // Get unique years for filter
-  const uniqueYears = [...new Set(entries.map(e => e.year))].sort().reverse();
+  const uniqueYears = [...new Set(entries.map(e => e.year))].filter(Boolean).sort().reverse();
 
   // Format currency
   const formatCurrency = (amount) => {

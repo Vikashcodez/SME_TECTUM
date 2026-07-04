@@ -208,6 +208,15 @@ export const getAllComplianceEntries = async (req, res) => {
             search
         } = req.query;
 
+        // Validate company_id is a valid integer
+        const companyIdInt = company_id ? parseInt(company_id) : null;
+        if (company_id && isNaN(companyIdInt)) {
+            return res.status(400).json({
+                success: false,
+                message: 'Invalid company_id: must be an integer'
+            });
+        }
+
         let query = `
             SELECT 
                 mce.*,
@@ -222,9 +231,9 @@ export const getAllComplianceEntries = async (req, res) => {
         let paramCount = 1;
 
         // Add filters if provided
-        if (company_id) {
+        if (companyIdInt) {
             query += ` AND mce.company_id = $${paramCount}`;
-            values.push(company_id);
+            values.push(companyIdInt);
             paramCount++;
         }
 
@@ -258,7 +267,7 @@ export const getAllComplianceEntries = async (req, res) => {
 
         const result = await pool.query(query, values);
         
-        // Get total count for pagination
+        // Get total count for pagination - USE PARAMETERIZED QUERY HERE TOO
         let countQuery = `
             SELECT COUNT(*) as total 
             FROM monthly_compliance_entries mce
@@ -266,27 +275,40 @@ export const getAllComplianceEntries = async (req, res) => {
             WHERE 1=1
         `;
         
-        if (company_id) {
-            countQuery += ` AND mce.company_id = ${company_id}`;
+        const countValues = [];
+        let countParamCount = 1;
+        
+        if (companyIdInt) {
+            countQuery += ` AND mce.company_id = $${countParamCount}`;
+            countValues.push(companyIdInt);
+            countParamCount++;
         }
         if (financial_year) {
-            countQuery += ` AND mce.financial_year = ${financial_year}`;
+            countQuery += ` AND mce.financial_year = $${countParamCount}`;
+            countValues.push(financial_year);
+            countParamCount++;
         }
         if (gst_compliance_status) {
-            countQuery += ` AND mce.gst_compliance_status = '${gst_compliance_status}'`;
+            countQuery += ` AND mce.gst_compliance_status = $${countParamCount}`;
+            countValues.push(gst_compliance_status);
+            countParamCount++;
         }
         if (license_status) {
-            countQuery += ` AND mce.license_status = '${license_status}'`;
+            countQuery += ` AND mce.license_status = $${countParamCount}`;
+            countValues.push(license_status);
+            countParamCount++;
         }
         if (search) {
-            countQuery += ` AND (c.company_name ILIKE '%${search}%' OR mce.financial_year::text ILIKE '%${search}%')`;
+            countQuery += ` AND (c.company_name ILIKE $${countParamCount} OR mce.financial_year::text ILIKE $${countParamCount})`;
+            countValues.push(`%${search}%`);
+            countParamCount++;
         }
 
-        const countResult = await pool.query(countQuery);
+        const countResult = await pool.query(countQuery, countValues);
         const total = parseInt(countResult.rows[0].total);
 
-        // Get status counts for dashboard
-        const statusCountQuery = `
+        // Get status counts for dashboard - USE PARAMETERIZED QUERY
+        let statusCountQuery = `
             SELECT 
                 COUNT(CASE WHEN gst_compliance_status = 'Fully Compliant' THEN 1 END) as fully_compliant,
                 COUNT(CASE WHEN gst_compliance_status = 'Partially Compliant' THEN 1 END) as partially_compliant
@@ -294,11 +316,16 @@ export const getAllComplianceEntries = async (req, res) => {
             WHERE 1=1
         `;
         
-        if (company_id) {
-            statusCountQuery += ` AND mce.company_id = ${company_id}`;
+        const statusValues = [];
+        let statusParamCount = 1;
+        
+        if (companyIdInt) {
+            statusCountQuery += ` AND mce.company_id = $${statusParamCount}`;
+            statusValues.push(companyIdInt);
+            statusParamCount++;
         }
         
-        const statusCountResult = await pool.query(statusCountQuery);
+        const statusCountResult = await pool.query(statusCountQuery, statusValues);
 
         res.status(200).json({
             success: true,

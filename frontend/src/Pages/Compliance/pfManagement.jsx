@@ -68,27 +68,35 @@ const PFFilingManagement = () => {
   const fetchEntries = async () => {
     setLoading(true);
     try {
+      // Fetch all entries without filtering on backend
       const response = await axios.get(API_URL);
       
-      console.log('API Response:', response.data); // Debug log
+      console.log('API Response:', response.data);
       
       // Get data from response
       const entriesData = response.data?.data || [];
       
-      console.log('Entries Data:', entriesData); // Debug log
+      console.log('All Entries from API:', entriesData);
       
-      // Filter entries by company_id if user has one AND if the entry has company_id field
-      let filteredData = entriesData;
+      // Filter entries based on company_id from AuthContext
+      let filteredData = [];
       
-      // Check if the first entry has company_id field
-      if (entriesData.length > 0 && entriesData[0].company_id !== undefined) {
-        // Filter by company_id
-        filteredData = company_id 
-          ? entriesData.filter(entry => entry.company_id === parseInt(company_id))
-          : entriesData;
+      if (company_id) {
+        // Only show entries that match the user's company_id
+        filteredData = entriesData.filter(entry => {
+          // Check if entry has company_id field and it matches
+          if (entry.company_id !== undefined) {
+            return entry.company_id === parseInt(company_id);
+          }
+          // If entry doesn't have company_id field, include it (for backward compatibility)
+          return true;
+        });
+        
+        console.log('Filtered Entries for Company', company_id, ':', filteredData);
+      } else {
+        // If no company_id in context, show all entries
+        filteredData = entriesData;
       }
-      
-      console.log('Filtered Data:', filteredData); // Debug log
       
       setEntries(filteredData || []);
       setError('');
@@ -142,28 +150,25 @@ const PFFilingManagement = () => {
     try {
       const submitData = {
         ...formData,
-        company_id: company_id || null
+        company_id: company_id
       };
 
       if (isEditing && selectedEntry) {
         // Update
         const response = await axios.put(`${API_URL}/${selectedEntry.pf_filing_id}`, submitData);
         setSuccess('PF filing updated successfully!');
-        setEntries(entries.map(entry => 
-          entry.pf_filing_id === selectedEntry.pf_filing_id ? response.data.data : entry
-        ));
+        await fetchEntries();
       } else {
         // Create
         const response = await axios.post(API_URL, submitData);
         setSuccess('PF filing created successfully!');
-        setEntries([response.data.data, ...entries]);
+        await fetchEntries();
       }
 
       setTimeout(() => {
         setShowForm(false);
         resetForm();
         setSuccess('');
-        fetchEntries(); // Refresh to update data
       }, 1500);
     } catch (err) {
       setError(err.response?.data?.message || 'Operation failed');
@@ -197,7 +202,7 @@ const PFFilingManagement = () => {
     setShowForm(false);
   };
 
-  // Filter entries
+  // Filter entries (search and filter)
   const filteredEntries = entries.filter(entry => {
     const matchesSearch = 
       entry.filing_month?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -236,9 +241,21 @@ const PFFilingManagement = () => {
     return 'On Time';
   };
 
-  // Calculate totals
-  const totalEmployerContribution = entries.reduce((sum, entry) => sum + (Number(entry.employer_contribution) || 0), 0);
-  const totalEmployeeContribution = entries.reduce((sum, entry) => sum + (Number(entry.employee_contribution) || 0), 0);
+  // Calculate totals (only for filtered entries)
+  const totalEmployerContribution = filteredEntries.reduce((sum, entry) => sum + (Number(entry.employer_contribution) || 0), 0);
+  const totalEmployeeContribution = filteredEntries.reduce((sum, entry) => sum + (Number(entry.employee_contribution) || 0), 0);
+
+  if (!company_id) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-50 to-gray-100">
+        <div className="bg-white rounded-2xl shadow-lg p-8 text-center max-w-md">
+          <AlertCircle className="w-16 h-16 text-red-500 mx-auto mb-4" />
+          <h2 className="text-xl font-bold text-gray-900 mb-2">No Company Assigned</h2>
+          <p className="text-gray-500">Please contact your administrator to assign a company to your account.</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
@@ -273,14 +290,14 @@ const PFFilingManagement = () => {
           </div>
         </div>
 
-        {/* Stats Cards */}
-        {entries.length > 0 && (
+        {/* Stats Cards - Show only if entries exist */}
+        {filteredEntries.length > 0 && (
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
             <div className="bg-white rounded-xl shadow-sm p-4 border border-gray-200">
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm text-gray-500">Total Filings</p>
-                  <p className="text-2xl font-bold text-gray-900">{entries.length}</p>
+                  <p className="text-2xl font-bold text-gray-900">{filteredEntries.length}</p>
                 </div>
                 <div className="bg-blue-100 p-3 rounded-lg">
                   <FileText className="w-6 h-6 text-blue-600" />
@@ -664,7 +681,7 @@ const PFFilingManagement = () => {
             ) : filteredEntries.length === 0 ? (
               <div className="text-center py-20">
                 <FileText className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-                <h3 className="text-lg font-medium text-gray-900">No PF filings found</h3>
+                <h3 className="text-lg font-medium text-gray-900">No PF filings found for your company</h3>
                 <p className="text-gray-500 mt-1">Start by creating a new PF filing entry</p>
               </div>
             ) : (
@@ -730,7 +747,7 @@ const PFFilingManagement = () => {
             {/* Footer Stats */}
             <div className="px-6 py-4 bg-gray-50 border-t border-gray-200">
               <div className="flex flex-wrap items-center justify-between text-sm text-gray-500 gap-2">
-                <span>Showing {filteredEntries.length} of {entries.length} filings</span>
+                <span>Showing {filteredEntries.length} of {entries.length} filings for your company</span>
                 <div className="flex items-center space-x-4">
                   <span className="flex items-center space-x-1">
                     <div className="w-3 h-3 rounded-full bg-green-500"></div>
