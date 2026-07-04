@@ -782,6 +782,7 @@ await pool.query(`
 await pool.query(`
 CREATE TABLE IF NOT EXISTS pf_filing_tracker (
     pf_filing_id SERIAL PRIMARY KEY,
+    company_id INTEGER NOT NULL REFERENCES company(company_id) ON DELETE CASCADE,
     filing_month VARCHAR(20) NOT NULL,
     year INTEGER NOT NULL,
     due_date DATE,
@@ -798,6 +799,7 @@ CREATE TABLE IF NOT EXISTS pf_filing_tracker (
 await pool.query(`
     CREATE TABLE IF NOT EXISTS esi_filing_tracker (
     esi_filing_id SERIAL PRIMARY KEY,
+    company_id INTEGER NOT NULL REFERENCES company(company_id) ON DELETE CASCADE,
     filing_month VARCHAR(20) NOT NULL,
     year INTEGER NOT NULL,
     due_date DATE,
@@ -815,6 +817,7 @@ await pool.query(`
 await pool.query(`
     CREATE TABLE IF NOT EXISTS tds_monthly_payments (
     tds_payment_id SERIAL PRIMARY KEY,
+    company_id INTEGER NOT NULL REFERENCES company(company_id) ON DELETE CASCADE,
     payment_month VARCHAR(20) NOT NULL,
     due_date DATE,
     paid_date DATE,
@@ -827,6 +830,7 @@ await pool.query(`
 await pool.query(`
     CREATE TABLE IF NOT EXISTS tds_quarterly_returns (
     tds_return_id SERIAL PRIMARY KEY,
+    company_id INTEGER NOT NULL REFERENCES company(company_id) ON DELETE CASCADE,
     quarter VARCHAR(20) NOT NULL,
     form24q_due_date DATE,
     form24q_filed_date DATE,
@@ -843,6 +847,7 @@ await pool.query(`
 await pool.query(`
     CREATE TABLE IF NOT EXISTS compliance_licenses (
     license_id SERIAL PRIMARY KEY,
+    company_id INTEGER NOT NULL REFERENCES company(company_id) ON DELETE CASCADE,
     license_name VARCHAR(255) NOT NULL,
     expiry_date DATE,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP

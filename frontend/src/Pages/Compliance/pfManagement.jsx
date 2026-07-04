@@ -59,46 +59,83 @@ const PFFilingManagement = () => {
   const [filterYear, setFilterYear] = useState('');
   const [filterMonth, setFilterMonth] = useState('');
 
+  // State for pagination
+  const [pagination, setPagination] = useState({
+    limit: 10,
+    offset: 0,
+    total: 0,
+    currentPage: 1,
+    totalPages: 1
+  });
+
+  // State for summary statistics
+  const [summary, setSummary] = useState({
+    total_filings: 0,
+    filed_count: 0,
+    pending_count: 0,
+    overdue_count: 0,
+    avg_delay_days: null
+  });
+
   const months = [
     'January', 'February', 'March', 'April', 'May', 'June',
     'July', 'August', 'September', 'October', 'November', 'December'
   ];
 
-  // Fetch all entries
+  // Fetch all entries with query parameters
   const fetchEntries = async () => {
     setLoading(true);
     try {
-      // Fetch all entries without filtering on backend
-      const response = await axios.get(API_URL);
+      // Build query parameters
+      const params = new URLSearchParams();
+      
+      // Always include company_id if available
+      if (company_id) {
+        params.append('company_id', company_id);
+      }
+      
+      // Add filters
+      if (filterYear) {
+        params.append('year', filterYear);
+      }
+      
+      if (filterMonth) {
+        params.append('filing_month', filterMonth);
+      }
+      
+      // Add pagination
+      params.append('limit', pagination.limit);
+      params.append('offset', pagination.offset);
+      
+      const url = `${API_URL}?${params.toString()}`;
+      console.log('Fetching URL:', url);
+      
+      const response = await axios.get(url);
       
       console.log('API Response:', response.data);
       
       // Get data from response
       const entriesData = response.data?.data || [];
+      const paginationData = response.data?.pagination || {};
+      const summaryData = response.data?.summary || {};
       
-      console.log('All Entries from API:', entriesData);
+      console.log('Entries Data:', entriesData);
+      console.log('Pagination:', paginationData);
+      console.log('Summary:', summaryData);
       
-      // Filter entries based on company_id from AuthContext
-      let filteredData = [];
+      setEntries(entriesData);
       
-      if (company_id) {
-        // Only show entries that match the user's company_id
-        filteredData = entriesData.filter(entry => {
-          // Check if entry has company_id field and it matches
-          if (entry.company_id !== undefined) {
-            return entry.company_id === parseInt(company_id);
-          }
-          // If entry doesn't have company_id field, include it (for backward compatibility)
-          return true;
-        });
-        
-        console.log('Filtered Entries for Company', company_id, ':', filteredData);
-      } else {
-        // If no company_id in context, show all entries
-        filteredData = entriesData;
-      }
+      // Update pagination state
+      setPagination(prev => ({
+        ...prev,
+        total: paginationData.total || 0,
+        totalPages: paginationData.totalPages || 1,
+        currentPage: paginationData.currentPage || 1
+      }));
       
-      setEntries(filteredData || []);
+      // Update summary statistics
+      setSummary(summaryData);
+      
       setError('');
     } catch (err) {
       console.error('API Error:', err);
@@ -109,9 +146,12 @@ const PFFilingManagement = () => {
     }
   };
 
+  // Fetch entries when dependencies change
   useEffect(() => {
-    fetchEntries();
-  }, [company_id]);
+    if (company_id) {
+      fetchEntries();
+    }
+  }, [company_id, filterYear, filterMonth, pagination.offset, pagination.limit]);
 
   // Handle form input changes
   const handleInputChange = (e) => {
@@ -154,14 +194,20 @@ const PFFilingManagement = () => {
       };
 
       if (isEditing && selectedEntry) {
-        // Update
-        const response = await axios.put(`${API_URL}/${selectedEntry.pf_filing_id}`, submitData);
+        // Update - don't allow company_id change during edit
+        const updateData = { ...submitData };
+        delete updateData.company_id; // Remove company_id from update
+        const response = await axios.put(`${API_URL}/${selectedEntry.pf_filing_id}`, updateData);
         setSuccess('PF filing updated successfully!');
+        // Reset to first page to see updated entry
+        setPagination(prev => ({ ...prev, offset: 0, currentPage: 1 }));
         await fetchEntries();
       } else {
         // Create
         const response = await axios.post(API_URL, submitData);
         setSuccess('PF filing created successfully!');
+        // Reset to first page to see new entry
+        setPagination(prev => ({ ...prev, offset: 0, currentPage: 1 }));
         await fetchEntries();
       }
 
@@ -202,17 +248,27 @@ const PFFilingManagement = () => {
     setShowForm(false);
   };
 
-  // Filter entries (search and filter)
-  const filteredEntries = entries.filter(entry => {
-    const matchesSearch = 
-      entry.filing_month?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      entry.year?.toString().includes(searchTerm);
-    const matchesYear = filterYear ? entry.year === parseInt(filterYear) : true;
-    const matchesMonth = filterMonth ? entry.filing_month === filterMonth : true;
-    return matchesSearch && matchesYear && matchesMonth;
-  });
+  // Handle page change
+  const handlePageChange = (newPage) => {
+    const newOffset = (newPage - 1) * pagination.limit;
+    setPagination(prev => ({
+      ...prev,
+      offset: newOffset,
+      currentPage: newPage
+    }));
+  };
 
-  // Get unique years for filter
+  // Handle limit change
+  const handleLimitChange = (newLimit) => {
+    setPagination(prev => ({
+      ...prev,
+      limit: newLimit,
+      offset: 0,
+      currentPage: 1
+    }));
+  };
+
+  // Get unique years for filter (from entries)
   const uniqueYears = [...new Set(entries.map(e => e.year))].filter(Boolean).sort().reverse();
 
   // Format currency
@@ -241,9 +297,9 @@ const PFFilingManagement = () => {
     return 'On Time';
   };
 
-  // Calculate totals (only for filtered entries)
-  const totalEmployerContribution = filteredEntries.reduce((sum, entry) => sum + (Number(entry.employer_contribution) || 0), 0);
-  const totalEmployeeContribution = filteredEntries.reduce((sum, entry) => sum + (Number(entry.employee_contribution) || 0), 0);
+  // Calculate totals from current entries
+  const totalEmployerContribution = entries.reduce((sum, entry) => sum + (Number(entry.employer_contribution) || 0), 0);
+  const totalEmployeeContribution = entries.reduce((sum, entry) => sum + (Number(entry.employee_contribution) || 0), 0);
 
   if (!company_id) {
     return (
@@ -290,14 +346,14 @@ const PFFilingManagement = () => {
           </div>
         </div>
 
-        {/* Stats Cards - Show only if entries exist */}
-        {filteredEntries.length > 0 && (
+        {/* Stats Cards - Using summary from API */}
+        {entries.length > 0 && (
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
             <div className="bg-white rounded-xl shadow-sm p-4 border border-gray-200">
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm text-gray-500">Total Filings</p>
-                  <p className="text-2xl font-bold text-gray-900">{filteredEntries.length}</p>
+                  <p className="text-2xl font-bold text-gray-900">{summary.total_filings || entries.length}</p>
                 </div>
                 <div className="bg-blue-100 p-3 rounded-lg">
                   <FileText className="w-6 h-6 text-blue-600" />
@@ -552,6 +608,12 @@ const PFFilingManagement = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               <div className="bg-gray-50 rounded-xl p-4">
+                <label className="text-xs font-medium text-gray-500 uppercase">Company</label>
+                <p className="text-lg font-semibold text-gray-900 mt-1">
+                  {viewingEntry.company_name || `Company ${viewingEntry.company_id}`}
+                </p>
+              </div>
+              <div className="bg-gray-50 rounded-xl p-4">
                 <label className="text-xs font-medium text-gray-500 uppercase">Filing Month</label>
                 <p className="text-lg font-semibold text-gray-900 mt-1">{viewingEntry.filing_month}</p>
               </div>
@@ -661,6 +723,7 @@ const PFFilingManagement = () => {
                       setSearchTerm('');
                       setFilterMonth('');
                       setFilterYear('');
+                      setPagination(prev => ({ ...prev, offset: 0, currentPage: 1 }));
                     }}
                     className="px-4 py-2.5 text-gray-600 hover:bg-gray-200 rounded-xl transition-all"
                   >
@@ -678,7 +741,7 @@ const PFFilingManagement = () => {
                   <span className="text-gray-500">Loading PF filings...</span>
                 </div>
               </div>
-            ) : filteredEntries.length === 0 ? (
+            ) : entries.length === 0 ? (
               <div className="text-center py-20">
                 <FileText className="w-16 h-16 text-gray-300 mx-auto mb-4" />
                 <h3 className="text-lg font-medium text-gray-900">No PF filings found for your company</h3>
@@ -690,6 +753,7 @@ const PFFilingManagement = () => {
                   <thead className="bg-gray-50">
                     <tr>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ID</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Company</th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Month</th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Year</th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
@@ -700,9 +764,17 @@ const PFFilingManagement = () => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-200">
-                    {filteredEntries.map((entry) => (
+                    {entries.map((entry) => (
                       <tr key={entry.pf_filing_id} className="hover:bg-gray-50 transition-colors">
                         <td className="px-6 py-4 text-sm text-gray-500">#{entry.pf_filing_id}</td>
+                        <td className="px-6 py-4">
+                          <div className="flex items-center space-x-2">
+                            <Building className="w-4 h-4 text-gray-400" />
+                            <span className="text-sm font-medium text-gray-900">
+                              {entry.company_name || `Company ${entry.company_id}`}
+                            </span>
+                          </div>
+                        </td>
                         <td className="px-6 py-4 text-sm font-medium text-gray-900">{entry.filing_month}</td>
                         <td className="px-6 py-4 text-sm text-gray-600">{entry.year}</td>
                         <td className="px-6 py-4">
@@ -744,23 +816,50 @@ const PFFilingManagement = () => {
               </div>
             )}
 
-            {/* Footer Stats */}
+            {/* Footer Stats with Pagination */}
             <div className="px-6 py-4 bg-gray-50 border-t border-gray-200">
-              <div className="flex flex-wrap items-center justify-between text-sm text-gray-500 gap-2">
-                <span>Showing {filteredEntries.length} of {entries.length} filings for your company</span>
-                <div className="flex items-center space-x-4">
-                  <span className="flex items-center space-x-1">
-                    <div className="w-3 h-3 rounded-full bg-green-500"></div>
-                    <span>On Time</span>
-                  </span>
-                  <span className="flex items-center space-x-1">
-                    <div className="w-3 h-3 rounded-full bg-yellow-500"></div>
-                    <span>Delayed</span>
-                  </span>
-                  <span className="flex items-center space-x-1">
-                    <div className="w-3 h-3 rounded-full bg-red-500"></div>
-                    <span>Not Filed</span>
-                  </span>
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div className="text-sm text-gray-500">
+                  Showing {entries.length} of {pagination.total} filings for your company
+                </div>
+                
+                {/* Pagination Controls */}
+                {pagination.totalPages > 1 && (
+                  <div className="flex items-center space-x-2">
+                    <button
+                      onClick={() => handlePageChange(pagination.currentPage - 1)}
+                      disabled={pagination.currentPage === 1}
+                      className="px-3 py-1 border border-gray-300 rounded-lg hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                    >
+                      Previous
+                    </button>
+                    <span className="text-sm text-gray-600">
+                      Page {pagination.currentPage} of {pagination.totalPages}
+                    </span>
+                    <button
+                      onClick={() => handlePageChange(pagination.currentPage + 1)}
+                      disabled={pagination.currentPage === pagination.totalPages}
+                      className="px-3 py-1 border border-gray-300 rounded-lg hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                    >
+                      Next
+                    </button>
+                  </div>
+                )}
+                
+                {/* Limit selector */}
+                <div className="flex items-center space-x-2">
+                  <span className="text-sm text-gray-500">Show:</span>
+                  <select
+                    value={pagination.limit}
+                    onChange={(e) => handleLimitChange(Number(e.target.value))}
+                    className="px-2 py-1 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-green-500"
+                  >
+                    <option value={5}>5</option>
+                    <option value={10}>10</option>
+                    <option value={25}>25</option>
+                    <option value={50}>50</option>
+                    <option value={100}>100</option>
+                  </select>
                 </div>
               </div>
             </div>
