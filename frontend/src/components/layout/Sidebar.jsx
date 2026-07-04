@@ -75,6 +75,7 @@ const Sidebar = ({ isOpen, onClose }) => {
       name: 'Compliance',
       icon: <MdOutlineGavel />,
       submenu: [
+        { name: 'Dashboard', icon: <MdOutlineSpaceDashboard />, path: '/compliance-dashboard' },
         { name: 'Compliance Filing', icon: <FiFilePlus />, path: '/pf-filing-form' },
         { name: 'PF Filing', icon: <FiFileText />, path: '/gst-filing-form' },
         { name: 'ESI Filing', icon: <FiHeart />, path: '/esi-filing-form' },
