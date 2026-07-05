@@ -608,12 +608,6 @@ const PFFilingManagement = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               <div className="bg-gray-50 rounded-xl p-4">
-                <label className="text-xs font-medium text-gray-500 uppercase">Company</label>
-                <p className="text-lg font-semibold text-gray-900 mt-1">
-                  {viewingEntry.company_name || `Company ${viewingEntry.company_id}`}
-                </p>
-              </div>
-              <div className="bg-gray-50 rounded-xl p-4">
                 <label className="text-xs font-medium text-gray-500 uppercase">Filing Month</label>
                 <p className="text-lg font-semibold text-gray-900 mt-1">{viewingEntry.filing_month}</p>
               </div>
@@ -753,7 +747,6 @@ const PFFilingManagement = () => {
                   <thead className="bg-gray-50">
                     <tr>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ID</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Company</th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Month</th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Year</th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
@@ -767,14 +760,6 @@ const PFFilingManagement = () => {
                     {entries.map((entry) => (
                       <tr key={entry.pf_filing_id} className="hover:bg-gray-50 transition-colors">
                         <td className="px-6 py-4 text-sm text-gray-500">#{entry.pf_filing_id}</td>
-                        <td className="px-6 py-4">
-                          <div className="flex items-center space-x-2">
-                            <Building className="w-4 h-4 text-gray-400" />
-                            <span className="text-sm font-medium text-gray-900">
-                              {entry.company_name || `Company ${entry.company_id}`}
-                            </span>
-                          </div>
-                        </td>
                         <td className="px-6 py-4 text-sm font-medium text-gray-900">{entry.filing_month}</td>
                         <td className="px-6 py-4 text-sm text-gray-600">{entry.year}</td>
                         <td className="px-6 py-4">
