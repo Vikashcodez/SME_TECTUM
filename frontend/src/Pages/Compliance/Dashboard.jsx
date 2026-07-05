@@ -45,7 +45,15 @@ const ComplianceDashboard = () => {
   const fetchDashboardData = async () => {
     setLoading(true);
     try {
-      // Fetch all data in parallel
+      // Build query parameters with company_id
+      const params = new URLSearchParams();
+      if (company_id) {
+        params.append('company_id', company_id);
+      }
+      const queryString = params.toString();
+      const baseUrl = 'http://localhost:5000/api';
+
+      // Fetch all data in parallel with company_id filter
       const [
         complianceRes,
         pfRes,
@@ -53,12 +61,18 @@ const ComplianceDashboard = () => {
         tdsQuarterlyRes,
         licensesRes
       ] = await Promise.all([
-        axios.get('http://localhost:5000/api/compliance-monthly'),
-        axios.get('http://localhost:5000/api/pf-filing'),
-        axios.get('http://localhost:5000/api/tds-payment'),
-        axios.get('http://localhost:5000/api/tds-quarterly'),
-        axios.get('http://localhost:5000/api/compliance-certifications')
+        axios.get(`${baseUrl}/compliance-monthly${queryString ? `?${queryString}` : ''}`),
+        axios.get(`${baseUrl}/pf-filing${queryString ? `?${queryString}` : ''}`),
+        axios.get(`${baseUrl}/tds-payment${queryString ? `?${queryString}` : ''}`),
+        axios.get(`${baseUrl}/tds-quarterly${queryString ? `?${queryString}` : ''}`),
+        axios.get(`${baseUrl}/compliance-certifications${queryString ? `?${queryString}` : ''}`)
       ]);
+
+      console.log('Compliance Response:', complianceRes.data);
+      console.log('PF Response:', pfRes.data);
+      console.log('TDS Response:', tdsRes.data);
+      console.log('TDS Quarterly Response:', tdsQuarterlyRes.data);
+      console.log('Licenses Response:', licensesRes.data);
 
       // Process Compliance Data
       const complianceData = complianceRes.data?.data || [];
@@ -149,7 +163,7 @@ const ComplianceDashboard = () => {
         activities.push({
           id: `tds-${entry.tds_payment_id}`,
           type: 'tds',
-          title: `TDS Payment - ${entry.payment_month}`,
+          title: `TDS Payment - ${entry.payment_month} ${entry.payment_year || ''}`,
           status: entry.paid_date ? 'Paid' : 'Pending',
           date: entry.created_at,
           amount: parseFloat(entry.tds_amount) || 0
@@ -160,7 +174,7 @@ const ComplianceDashboard = () => {
         activities.push({
           id: `tdsq-${entry.tds_return_id}`,
           type: 'tds_quarterly',
-          title: `TDS Quarterly - ${entry.quarter}`,
+          title: `TDS Quarterly - ${entry.quarter} ${entry.year || ''}`,
           status: entry.form24q_filed_date && entry.form26q_filed_date ? 'Filed' : 'Partial',
           date: entry.created_at,
           amount: (parseFloat(entry.form24q_tds_amount) || 0) + (parseFloat(entry.form26q_tds_amount) || 0)
@@ -186,13 +200,34 @@ const ComplianceDashboard = () => {
     } catch (err) {
       console.error('Dashboard fetch error:', err);
       setError('Failed to load dashboard data');
+      setStats({
+        compliance: { total: 0, fullyCompliant: 0, partiallyCompliant: 0 },
+        pf: { total: 0, employerTotal: 0, employeeTotal: 0 },
+        tds: { total: 0, totalAmount: 0, paid: 0, pending: 0 },
+        tdsQuarterly: { total: 0, form24qTotal: 0, form26qTotal: 0 },
+        licenses: { total: 0, valid: 0, expiringSoon: 0, expired: 0 }
+      });
+      setRecentActivities([]);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchDashboardData();
+    if (company_id) {
+      fetchDashboardData();
+    } else {
+      // Reset stats if no company_id
+      setStats({
+        compliance: { total: 0, fullyCompliant: 0, partiallyCompliant: 0 },
+        pf: { total: 0, employerTotal: 0, employeeTotal: 0 },
+        tds: { total: 0, totalAmount: 0, paid: 0, pending: 0 },
+        tdsQuarterly: { total: 0, form24qTotal: 0, form26qTotal: 0 },
+        licenses: { total: 0, valid: 0, expiringSoon: 0, expired: 0 }
+      });
+      setRecentActivities([]);
+      setLoading(false);
+    }
   }, [company_id]);
 
   const formatCurrency = (amount) => {
@@ -211,7 +246,9 @@ const ComplianceDashboard = () => {
       'Pending': 'bg-yellow-100 text-yellow-800',
       'Paid': 'bg-green-100 text-green-800',
       'Active': 'bg-blue-100 text-blue-800',
-      'Partial': 'bg-orange-100 text-orange-800'
+      'Partial': 'bg-orange-100 text-orange-800',
+      'Not Filed': 'bg-red-100 text-red-800',
+      'Not Paid': 'bg-red-100 text-red-800'
     };
     return colors[status] || 'bg-gray-100 text-gray-800';
   };
@@ -223,7 +260,9 @@ const ComplianceDashboard = () => {
       'Filed': <CheckCircle className="w-4 h-4" />,
       'Pending': <Clock className="w-4 h-4" />,
       'Paid': <CheckCircle className="w-4 h-4" />,
-      'Active': <CheckCircle className="w-4 h-4" />
+      'Active': <CheckCircle className="w-4 h-4" />,
+      'Not Filed': <X className="w-4 h-4" />,
+      'Not Paid': <X className="w-4 h-4" />
     };
     return icons[status] || <AlertCircle className="w-4 h-4" />;
   };
@@ -234,6 +273,18 @@ const ComplianceDashboard = () => {
         <div className="flex items-center space-x-3">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-green-600"></div>
           <span className="text-gray-500">Loading dashboard...</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (!company_id) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-50 to-gray-100">
+        <div className="bg-white rounded-2xl shadow-lg p-8 text-center max-w-md">
+          <AlertCircle className="w-16 h-16 text-red-500 mx-auto mb-4" />
+          <h2 className="text-xl font-bold text-gray-900 mb-2">No Company Assigned</h2>
+          <p className="text-gray-500">Please contact your administrator to assign a company to your account.</p>
         </div>
       </div>
     );
@@ -492,7 +543,7 @@ const ComplianceDashboard = () => {
           <div className="divide-y divide-gray-200">
             {recentActivities.length === 0 ? (
               <div className="text-center py-8 text-gray-500">
-                <p>No recent activities</p>
+                <p>No recent activities for your company</p>
               </div>
             ) : (
               recentActivities.map((activity, index) => (
