@@ -4,6 +4,7 @@ import pool from '../../config/database.js';
 export const createESIFiling = async (req, res) => {
     try {
         const {
+            company_id,
             filing_month,
             year,
             due_date,
@@ -15,15 +16,16 @@ export const createESIFiling = async (req, res) => {
         } = req.body;
 
         // Validate required fields
-        if (!filing_month || !year) {
+        if (!company_id || !filing_month || !year) {
             return res.status(400).json({
                 success: false,
-                message: 'filing_month and year are required'
+                message: 'company_id, filing_month and year are required'
             });
         }
 
         const query = `
             INSERT INTO esi_filing_tracker (
+                company_id,
                 filing_month,
                 year,
                 due_date,
@@ -33,11 +35,12 @@ export const createESIFiling = async (req, res) => {
                 employer_contribution,
                 employee_contribution,
                 created_at
-            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, CURRENT_TIMESTAMP)
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, CURRENT_TIMESTAMP)
             RETURNING *;
         `;
 
         const values = [
+            company_id,
             filing_month,
             year,
             due_date || null,
@@ -70,6 +73,7 @@ export const updateESIFiling = async (req, res) => {
     try {
         const { id } = req.params;
         const {
+            company_id,
             filing_month,
             year,
             due_date,
@@ -93,19 +97,21 @@ export const updateESIFiling = async (req, res) => {
 
         const query = `
             UPDATE esi_filing_tracker SET
-                filing_month = COALESCE($1, filing_month),
-                year = COALESCE($2, year),
-                due_date = COALESCE($3, due_date),
-                filed_date = COALESCE($4, filed_date),
-                payment_due_date = COALESCE($5, payment_due_date),
-                payment_date = COALESCE($6, payment_date),
-                employer_contribution = COALESCE($7, employer_contribution),
-                employee_contribution = COALESCE($8, employee_contribution)
-            WHERE esi_filing_id = $9
+                company_id = COALESCE($1, company_id),
+                filing_month = COALESCE($2, filing_month),
+                year = COALESCE($3, year),
+                due_date = COALESCE($4, due_date),
+                filed_date = COALESCE($5, filed_date),
+                payment_due_date = COALESCE($6, payment_due_date),
+                payment_date = COALESCE($7, payment_date),
+                employer_contribution = COALESCE($8, employer_contribution),
+                employee_contribution = COALESCE($9, employee_contribution)
+            WHERE esi_filing_id = $10
             RETURNING *;
         `;
 
         const values = [
+            company_id,
             filing_month,
             year,
             due_date,
@@ -171,6 +177,7 @@ export const getESIFilingById = async (req, res) => {
 export const getAllESIFilings = async (req, res) => {
     try {
         const { 
+            company_id,
             year, 
             filing_month,
             limit = 100,
@@ -186,6 +193,12 @@ export const getAllESIFilings = async (req, res) => {
         let paramCount = 1;
 
         // Add filters if provided
+        if (company_id) {
+            query += ` AND company_id = $${paramCount}`;
+            values.push(company_id);
+            paramCount++;
+        }
+
         if (year) {
             query += ` AND year = $${paramCount}`;
             values.push(year);
@@ -226,6 +239,9 @@ export const getAllESIFilings = async (req, res) => {
             WHERE 1=1
         `;
         
+        if (company_id) {
+            countQuery += ` AND company_id = ${company_id}`;
+        }
         if (year) {
             countQuery += ` AND year = ${year}`;
         }
