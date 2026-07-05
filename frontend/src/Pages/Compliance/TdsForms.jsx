@@ -41,6 +41,7 @@ const TDSMonthlyPayments = () => {
   const [selectedEntry, setSelectedEntry] = useState(null);
   const [formData, setFormData] = useState({
     payment_month: '',
+    payment_year: '',
     due_date: '',
     paid_date: '',
     tds_amount: ''
@@ -55,38 +56,81 @@ const TDSMonthlyPayments = () => {
   const [filterMonth, setFilterMonth] = useState('');
   const [filterYear, setFilterYear] = useState('');
 
+  // State for pagination
+  const [pagination, setPagination] = useState({
+    limit: 10,
+    offset: 0,
+    total: 0,
+    currentPage: 1,
+    totalPages: 1
+  });
+
   const months = [
     'January', 'February', 'March', 'April', 'May', 'June',
     'July', 'August', 'September', 'October', 'November', 'December'
   ];
 
-  // Fetch all entries
+  // Generate years for filter (from current year going back 10 years)
+  const generateYears = () => {
+    const currentYear = new Date().getFullYear();
+    const years = [];
+    for (let i = currentYear; i >= currentYear - 10; i--) {
+      years.push(i);
+    }
+    return years;
+  };
+
+  const availableYears = generateYears();
+
+  // Fetch all entries with query parameters
   const fetchEntries = async () => {
     setLoading(true);
     try {
-      const response = await axios.get(API_URL);
+      // Build query parameters
+      const params = new URLSearchParams();
       
-      console.log('API Response:', response.data); // Debug log
+      // Always include company_id if available
+      if (company_id) {
+        params.append('company_id', company_id);
+      }
+      
+      // Add filters
+      if (filterYear) {
+        params.append('payment_year', filterYear);
+      }
+      
+      if (filterMonth) {
+        params.append('payment_month', filterMonth);
+      }
+      
+      // Add pagination
+      params.append('limit', pagination.limit);
+      params.append('offset', pagination.offset);
+      
+      const url = `${API_URL}?${params.toString()}`;
+      console.log('Fetching URL:', url);
+      
+      const response = await axios.get(url);
+      
+      console.log('API Response:', response.data);
       
       // Get data from response
       const entriesData = response.data?.data || [];
+      const paginationData = response.data?.pagination || {};
       
-      console.log('Entries Data:', entriesData); // Debug log
+      console.log('Entries Data:', entriesData);
+      console.log('Pagination:', paginationData);
       
-      // Filter entries by company_id if user has one AND if the entry has company_id field
-      let filteredData = entriesData;
+      setEntries(entriesData || []);
       
-      // Check if the first entry has company_id field
-      if (entriesData.length > 0 && entriesData[0].company_id !== undefined) {
-        // Filter by company_id
-        filteredData = company_id 
-          ? entriesData.filter(entry => entry.company_id === parseInt(company_id))
-          : entriesData;
-      }
+      // Update pagination state
+      setPagination(prev => ({
+        ...prev,
+        total: paginationData.total || 0,
+        totalPages: paginationData.totalPages || 1,
+        currentPage: paginationData.currentPage || 1
+      }));
       
-      console.log('Filtered Data:', filteredData); // Debug log
-      
-      setEntries(filteredData || []);
       setError('');
     } catch (err) {
       console.error('API Error:', err);
@@ -97,9 +141,12 @@ const TDSMonthlyPayments = () => {
     }
   };
 
+  // Fetch entries when dependencies change
   useEffect(() => {
-    fetchEntries();
-  }, [company_id]);
+    if (company_id) {
+      fetchEntries();
+    }
+  }, [company_id, filterMonth, filterYear, pagination.offset, pagination.limit]);
 
   // Handle form input changes
   const handleInputChange = (e) => {
@@ -114,6 +161,7 @@ const TDSMonthlyPayments = () => {
   const resetForm = () => {
     setFormData({
       payment_month: '',
+      payment_year: '',
       due_date: '',
       paid_date: '',
       tds_amount: ''
@@ -134,28 +182,31 @@ const TDSMonthlyPayments = () => {
     try {
       const submitData = {
         ...formData,
-        company_id: company_id || null
+        company_id: company_id
       };
 
       if (isEditing && selectedEntry) {
-        // Update
-        const response = await axios.put(`${API_URL}/${selectedEntry.tds_payment_id}`, submitData);
+        // Update - don't allow company_id change during edit
+        const updateData = { ...submitData };
+        delete updateData.company_id; // Remove company_id from update
+        const response = await axios.put(`${API_URL}/${selectedEntry.tds_payment_id}`, updateData);
         setSuccess('TDS payment updated successfully!');
-        setEntries(entries.map(entry => 
-          entry.tds_payment_id === selectedEntry.tds_payment_id ? response.data.data : entry
-        ));
+        // Reset to first page to see updated entry
+        setPagination(prev => ({ ...prev, offset: 0, currentPage: 1 }));
+        await fetchEntries();
       } else {
         // Create
         const response = await axios.post(API_URL, submitData);
         setSuccess('TDS payment created successfully!');
-        setEntries([response.data.data, ...entries]);
+        // Reset to first page to see new entry
+        setPagination(prev => ({ ...prev, offset: 0, currentPage: 1 }));
+        await fetchEntries();
       }
 
       setTimeout(() => {
         setShowForm(false);
         resetForm();
         setSuccess('');
-        fetchEntries(); // Refresh to update data
       }, 1500);
     } catch (err) {
       setError(err.response?.data?.message || 'Operation failed');
@@ -169,6 +220,7 @@ const TDSMonthlyPayments = () => {
     setSelectedEntry(entry);
     setFormData({
       payment_month: entry.payment_month || '',
+      payment_year: entry.payment_year || '',
       due_date: entry.due_date ? entry.due_date.split('T')[0] : '',
       paid_date: entry.paid_date ? entry.paid_date.split('T')[0] : '',
       tds_amount: entry.tds_amount || ''
@@ -185,18 +237,25 @@ const TDSMonthlyPayments = () => {
     setShowForm(false);
   };
 
-  // Filter entries
-  const filteredEntries = entries.filter(entry => {
-    const matchesSearch = 
-      entry.payment_month?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      entry.tds_amount?.toString().includes(searchTerm);
-    const matchesMonth = filterMonth ? entry.payment_month === filterMonth : true;
-    const matchesYear = filterYear && entry.due_date ? new Date(entry.due_date).getFullYear() === parseInt(filterYear) : true;
-    return matchesSearch && matchesMonth && matchesYear;
-  });
+  // Handle page change
+  const handlePageChange = (newPage) => {
+    const newOffset = (newPage - 1) * pagination.limit;
+    setPagination(prev => ({
+      ...prev,
+      offset: newOffset,
+      currentPage: newPage
+    }));
+  };
 
-  // Get unique years for filter
-  const uniqueYears = [...new Set(entries.map(e => e.due_date ? new Date(e.due_date).getFullYear() : null))].filter(Boolean).sort().reverse();
+  // Handle limit change
+  const handleLimitChange = (newLimit) => {
+    setPagination(prev => ({
+      ...prev,
+      limit: newLimit,
+      offset: 0,
+      currentPage: 1
+    }));
+  };
 
   // Format currency
   const formatCurrency = (amount) => {
@@ -228,6 +287,18 @@ const TDSMonthlyPayments = () => {
   const totalTDSAmount = entries.reduce((sum, entry) => sum + (Number(entry.tds_amount) || 0), 0);
   const paidCount = entries.filter(e => e.paid_date).length;
   const pendingCount = entries.length - paidCount;
+
+  if (!company_id) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-50 to-gray-100">
+        <div className="bg-white rounded-2xl shadow-lg p-8 text-center max-w-md">
+          <AlertCircle className="w-16 h-16 text-red-500 mx-auto mb-4" />
+          <h2 className="text-xl font-bold text-gray-900 mb-2">No Company Assigned</h2>
+          <p className="text-gray-500">Please contact your administrator to assign a company to your account.</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
@@ -365,6 +436,25 @@ const TDSMonthlyPayments = () => {
                   </select>
                 </div>
 
+                {/* Payment Year */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Payment Year <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    name="payment_year"
+                    value={formData.payment_year}
+                    onChange={handleInputChange}
+                    required
+                    className="w-full px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all"
+                  >
+                    <option value="">Select year</option>
+                    {availableYears.map(year => (
+                      <option key={year} value={year}>{year}</option>
+                    ))}
+                  </select>
+                </div>
+
                 {/* Due Date */}
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -465,6 +555,10 @@ const TDSMonthlyPayments = () => {
                 <p className="text-lg font-semibold text-gray-900 mt-1">{viewingEntry.payment_month}</p>
               </div>
               <div className="bg-gray-50 rounded-xl p-4">
+                <label className="text-xs font-medium text-gray-500 uppercase">Payment Year</label>
+                <p className="text-lg font-semibold text-gray-900 mt-1">{viewingEntry.payment_year}</p>
+              </div>
+              <div className="bg-gray-50 rounded-xl p-4">
                 <label className="text-xs font-medium text-gray-500 uppercase">Status</label>
                 <p className="mt-1">
                   <span className={`px-3 py-1 inline-flex text-sm leading-5 font-semibold rounded-full ${getStatusColor(viewingEntry)}`}>
@@ -510,7 +604,7 @@ const TDSMonthlyPayments = () => {
                   <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
                   <input
                     type="text"
-                    placeholder="Search by month or amount..."
+                    placeholder="Search by month, year or amount..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all"
@@ -533,7 +627,7 @@ const TDSMonthlyPayments = () => {
                     className="px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all"
                   >
                     <option value="">All Years</option>
-                    {uniqueYears.map(year => (
+                    {availableYears.map(year => (
                       <option key={year} value={year}>{year}</option>
                     ))}
                   </select>
@@ -542,6 +636,7 @@ const TDSMonthlyPayments = () => {
                       setSearchTerm('');
                       setFilterMonth('');
                       setFilterYear('');
+                      setPagination(prev => ({ ...prev, offset: 0, currentPage: 1 }));
                     }}
                     className="px-4 py-2.5 text-gray-600 hover:bg-gray-200 rounded-xl transition-all"
                   >
@@ -559,10 +654,10 @@ const TDSMonthlyPayments = () => {
                   <span className="text-gray-500">Loading TDS payments...</span>
                 </div>
               </div>
-            ) : filteredEntries.length === 0 ? (
+            ) : entries.length === 0 ? (
               <div className="text-center py-20">
                 <Receipt className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-                <h3 className="text-lg font-medium text-gray-900">No TDS payments found</h3>
+                <h3 className="text-lg font-medium text-gray-900">No TDS payments found for your company</h3>
                 <p className="text-gray-500 mt-1">Start by creating a new TDS payment entry</p>
               </div>
             ) : (
@@ -572,6 +667,7 @@ const TDSMonthlyPayments = () => {
                     <tr>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ID</th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Month</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Year</th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Due Date</th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Paid Date</th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
@@ -580,10 +676,11 @@ const TDSMonthlyPayments = () => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-200">
-                    {filteredEntries.map((entry) => (
+                    {entries.map((entry) => (
                       <tr key={entry.tds_payment_id} className="hover:bg-gray-50 transition-colors">
                         <td className="px-6 py-4 text-sm text-gray-500">#{entry.tds_payment_id}</td>
                         <td className="px-6 py-4 text-sm font-medium text-gray-900">{entry.payment_month}</td>
+                        <td className="px-6 py-4 text-sm text-gray-600">{entry.payment_year}</td>
                         <td className="px-6 py-4 text-sm text-gray-600">
                           {entry.due_date ? new Date(entry.due_date).toLocaleDateString() : 'N/A'}
                         </td>
@@ -623,26 +720,50 @@ const TDSMonthlyPayments = () => {
               </div>
             )}
 
-            {/* Footer Stats */}
+            {/* Footer Stats with Pagination */}
             <div className="px-6 py-4 bg-gray-50 border-t border-gray-200">
-              <div className="flex flex-wrap items-center justify-between text-sm text-gray-500 gap-2">
-                <span>Showing {filteredEntries.length} of {entries.length} TDS payments</span>
-                <div className="flex items-center space-x-4">
-                  <span className="flex items-center space-x-1">
-                    <div className="w-3 h-3 rounded-full bg-green-500"></div>
-                    <span>Paid</span>
-                  </span>
-                  <span className="flex items-center space-x-1">
-                    <div className="w-3 h-3 rounded-full bg-yellow-500"></div>
-                    <span>Delayed</span>
-                  </span>
-                  <span className="flex items-center space-x-1">
-                    <div className="w-3 h-3 rounded-full bg-red-500"></div>
-                    <span>Not Paid</span>
-                  </span>
-                  <span className="font-medium text-gray-700">
-                    Total: {formatCurrency(totalTDSAmount)}
-                  </span>
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div className="text-sm text-gray-500">
+                  Showing {entries.length} of {pagination.total} TDS payments for your company
+                </div>
+                
+                {/* Pagination Controls */}
+                {pagination.totalPages > 1 && (
+                  <div className="flex items-center space-x-2">
+                    <button
+                      onClick={() => handlePageChange(pagination.currentPage - 1)}
+                      disabled={pagination.currentPage === 1}
+                      className="px-3 py-1 border border-gray-300 rounded-lg hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                    >
+                      Previous
+                    </button>
+                    <span className="text-sm text-gray-600">
+                      Page {pagination.currentPage} of {pagination.totalPages}
+                    </span>
+                    <button
+                      onClick={() => handlePageChange(pagination.currentPage + 1)}
+                      disabled={pagination.currentPage === pagination.totalPages}
+                      className="px-3 py-1 border border-gray-300 rounded-lg hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                    >
+                      Next
+                    </button>
+                  </div>
+                )}
+                
+                {/* Limit selector */}
+                <div className="flex items-center space-x-2">
+                  <span className="text-sm text-gray-500">Show:</span>
+                  <select
+                    value={pagination.limit}
+                    onChange={(e) => handleLimitChange(Number(e.target.value))}
+                    className="px-2 py-1 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-green-500"
+                  >
+                    <option value={5}>5</option>
+                    <option value={10}>10</option>
+                    <option value={25}>25</option>
+                    <option value={50}>50</option>
+                    <option value={100}>100</option>
+                  </select>
                 </div>
               </div>
             </div>

@@ -819,6 +819,7 @@ await pool.query(`
     tds_payment_id SERIAL PRIMARY KEY,
     company_id INTEGER NOT NULL REFERENCES company(company_id) ON DELETE CASCADE,
     payment_month VARCHAR(20) NOT NULL,
+    payment_year INTEGER NOT NULL,
     due_date DATE,
     paid_date DATE,
    tds_amount NUMERIC(15,2) DEFAULT 0,

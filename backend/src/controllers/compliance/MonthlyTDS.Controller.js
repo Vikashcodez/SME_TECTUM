@@ -4,33 +4,39 @@ import pool from '../../config/database.js';
 export const createTDSPayment = async (req, res) => {
     try {
         const {
+            company_id,
             payment_month,
+            payment_year,
             due_date,
             paid_date,
             tds_amount
         } = req.body;
 
         // Validate required fields
-        if (!payment_month) {
+        if (!company_id || !payment_month || !payment_year) {
             return res.status(400).json({
                 success: false,
-                message: 'payment_month is required'
+                message: 'company_id, payment_month and payment_year are required'
             });
         }
 
         const query = `
             INSERT INTO tds_monthly_payments (
+                company_id,
                 payment_month,
+                payment_year,
                 due_date,
                 paid_date,
                 tds_amount,
                 created_at
-            ) VALUES ($1, $2, $3, $4, CURRENT_TIMESTAMP)
+            ) VALUES ($1, $2, $3, $4, $5, $6, CURRENT_TIMESTAMP)
             RETURNING *;
         `;
 
         const values = [
+            company_id,
             payment_month,
+            payment_year,
             due_date || null,
             paid_date || null,
             tds_amount || 0
@@ -58,7 +64,9 @@ export const updateTDSPayment = async (req, res) => {
     try {
         const { id } = req.params;
         const {
+            company_id,
             payment_month,
+            payment_year,
             due_date,
             paid_date,
             tds_amount
@@ -77,16 +85,20 @@ export const updateTDSPayment = async (req, res) => {
 
         const query = `
             UPDATE tds_monthly_payments SET
-                payment_month = COALESCE($1, payment_month),
-                due_date = COALESCE($2, due_date),
-                paid_date = COALESCE($3, paid_date),
-                tds_amount = COALESCE($4, tds_amount)
-            WHERE tds_payment_id = $5
+                company_id = COALESCE($1, company_id),
+                payment_month = COALESCE($2, payment_month),
+                payment_year = COALESCE($3, payment_year),
+                due_date = COALESCE($4, due_date),
+                paid_date = COALESCE($5, paid_date),
+                tds_amount = COALESCE($6, tds_amount)
+            WHERE tds_payment_id = $7
             RETURNING *;
         `;
 
         const values = [
+            company_id,
             payment_month,
+            payment_year,
             due_date,
             paid_date,
             tds_amount,
@@ -147,8 +159,9 @@ export const getTDSPaymentById = async (req, res) => {
 export const getAllTDSPayments = async (req, res) => {
     try {
         const { 
+            company_id,
             payment_month,
-            year,
+            payment_year,
             limit = 100,
             offset = 0
         } = req.query;
@@ -162,20 +175,26 @@ export const getAllTDSPayments = async (req, res) => {
         let paramCount = 1;
 
         // Add filters if provided
+        if (company_id) {
+            query += ` AND company_id = $${paramCount}`;
+            values.push(company_id);
+            paramCount++;
+        }
+
         if (payment_month) {
             query += ` AND payment_month = $${paramCount}`;
             values.push(payment_month);
             paramCount++;
         }
 
-        if (year) {
-            query += ` AND EXTRACT(YEAR FROM due_date) = $${paramCount}`;
-            values.push(year);
+        if (payment_year) {
+            query += ` AND payment_year = $${paramCount}`;
+            values.push(payment_year);
             paramCount++;
         }
 
         // Add sorting and pagination
-        query += ` ORDER BY 
+        query += ` ORDER BY payment_year DESC, 
                   CASE payment_month
                       WHEN 'January' THEN 1
                       WHEN 'February' THEN 2
@@ -203,11 +222,14 @@ export const getAllTDSPayments = async (req, res) => {
             WHERE 1=1
         `;
         
+        if (company_id) {
+            countQuery += ` AND company_id = ${company_id}`;
+        }
         if (payment_month) {
             countQuery += ` AND payment_month = '${payment_month}'`;
         }
-        if (year) {
-            countQuery += ` AND EXTRACT(YEAR FROM due_date) = ${year}`;
+        if (payment_year) {
+            countQuery += ` AND payment_year = ${payment_year}`;
         }
 
         const countResult = await pool.query(countQuery);
