@@ -832,6 +832,7 @@ await pool.query(`
     CREATE TABLE IF NOT EXISTS tds_quarterly_returns (
     tds_return_id SERIAL PRIMARY KEY,
     company_id INTEGER NOT NULL REFERENCES company(company_id) ON DELETE CASCADE,
+    year INTEGER NOT NULL,
     quarter VARCHAR(20) NOT NULL,
     form24q_due_date DATE,
     form24q_filed_date DATE,
@@ -851,6 +852,7 @@ await pool.query(`
     company_id INTEGER NOT NULL REFERENCES company(company_id) ON DELETE CASCADE,
     license_name VARCHAR(255) NOT NULL,
     expiry_date DATE,
+   
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 `);

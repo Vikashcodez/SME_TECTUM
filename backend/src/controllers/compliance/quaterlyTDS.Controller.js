@@ -4,6 +4,8 @@ import pool from '../../config/database.js';
 export const createTDSQuarterlyReturn = async (req, res) => {
     try {
         const {
+            company_id,
+            year,
             quarter,
             form24q_due_date,
             form24q_filed_date,
@@ -14,15 +16,17 @@ export const createTDSQuarterlyReturn = async (req, res) => {
         } = req.body;
 
         // Validate required fields
-        if (!quarter) {
+        if (!company_id || !year || !quarter) {
             return res.status(400).json({
                 success: false,
-                message: 'quarter is required'
+                message: 'company_id, year and quarter are required'
             });
         }
 
         const query = `
             INSERT INTO tds_quarterly_returns (
+                company_id,
+                year,
                 quarter,
                 form24q_due_date,
                 form24q_filed_date,
@@ -31,11 +35,13 @@ export const createTDSQuarterlyReturn = async (req, res) => {
                 form24q_tds_amount,
                 form26q_tds_amount,
                 created_at
-            ) VALUES ($1, $2, $3, $4, $5, $6, $7, CURRENT_TIMESTAMP)
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, CURRENT_TIMESTAMP)
             RETURNING *;
         `;
 
         const values = [
+            company_id,
+            year,
             quarter,
             form24q_due_date || null,
             form24q_filed_date || null,
@@ -67,6 +73,8 @@ export const updateTDSQuarterlyReturn = async (req, res) => {
     try {
         const { id } = req.params;
         const {
+            company_id,
+            year,
             quarter,
             form24q_due_date,
             form24q_filed_date,
@@ -89,18 +97,22 @@ export const updateTDSQuarterlyReturn = async (req, res) => {
 
         const query = `
             UPDATE tds_quarterly_returns SET
-                quarter = COALESCE($1, quarter),
-                form24q_due_date = COALESCE($2, form24q_due_date),
-                form24q_filed_date = COALESCE($3, form24q_filed_date),
-                form26q_due_date = COALESCE($4, form26q_due_date),
-                form26q_filed_date = COALESCE($5, form26q_filed_date),
-                form24q_tds_amount = COALESCE($6, form24q_tds_amount),
-                form26q_tds_amount = COALESCE($7, form26q_tds_amount)
-            WHERE tds_return_id = $8
+                company_id = COALESCE($1, company_id),
+                year = COALESCE($2, year),
+                quarter = COALESCE($3, quarter),
+                form24q_due_date = COALESCE($4, form24q_due_date),
+                form24q_filed_date = COALESCE($5, form24q_filed_date),
+                form26q_due_date = COALESCE($6, form26q_due_date),
+                form26q_filed_date = COALESCE($7, form26q_filed_date),
+                form24q_tds_amount = COALESCE($8, form24q_tds_amount),
+                form26q_tds_amount = COALESCE($9, form26q_tds_amount)
+            WHERE tds_return_id = $10
             RETURNING *;
         `;
 
         const values = [
+            company_id,
+            year,
             quarter,
             form24q_due_date,
             form24q_filed_date,
@@ -165,8 +177,9 @@ export const getTDSQuarterlyReturnById = async (req, res) => {
 export const getAllTDSQuarterlyReturns = async (req, res) => {
     try {
         const { 
-            quarter,
+            company_id,
             year,
+            quarter,
             limit = 100,
             offset = 0
         } = req.query;
@@ -180,21 +193,26 @@ export const getAllTDSQuarterlyReturns = async (req, res) => {
         let paramCount = 1;
 
         // Add filters if provided
+        if (company_id) {
+            query += ` AND company_id = $${paramCount}`;
+            values.push(company_id);
+            paramCount++;
+        }
+
+        if (year) {
+            query += ` AND year = $${paramCount}`;
+            values.push(year);
+            paramCount++;
+        }
+
         if (quarter) {
             query += ` AND quarter = $${paramCount}`;
             values.push(quarter);
             paramCount++;
         }
 
-        if (year) {
-            query += ` AND (EXTRACT(YEAR FROM form24q_due_date) = $${paramCount} 
-                      OR EXTRACT(YEAR FROM form26q_due_date) = $${paramCount})`;
-            values.push(year);
-            paramCount++;
-        }
-
         // Add sorting and pagination
-        query += ` ORDER BY 
+        query += ` ORDER BY year DESC,
                   CASE quarter
                       WHEN 'Q1 (Apr-Jun)' THEN 1
                       WHEN 'Q2 (Jul-Sep)' THEN 2
@@ -214,12 +232,14 @@ export const getAllTDSQuarterlyReturns = async (req, res) => {
             WHERE 1=1
         `;
         
-        if (quarter) {
-            countQuery += ` AND quarter = '${quarter}'`;
+        if (company_id) {
+            countQuery += ` AND company_id = ${company_id}`;
         }
         if (year) {
-            countQuery += ` AND (EXTRACT(YEAR FROM form24q_due_date) = ${year} 
-                            OR EXTRACT(YEAR FROM form26q_due_date) = ${year})`;
+            countQuery += ` AND year = ${year}`;
+        }
+        if (quarter) {
+            countQuery += ` AND quarter = '${quarter}'`;
         }
 
         const countResult = await pool.query(countQuery);

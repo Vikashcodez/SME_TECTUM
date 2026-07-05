@@ -41,6 +41,7 @@ const TDSQuarterlyReturns = () => {
   const [isEditing, setIsEditing] = useState(false);
   const [selectedEntry, setSelectedEntry] = useState(null);
   const [formData, setFormData] = useState({
+    year: '',
     quarter: '',
     form24q_due_date: '',
     form24q_filed_date: '',
@@ -59,6 +60,15 @@ const TDSQuarterlyReturns = () => {
   const [filterQuarter, setFilterQuarter] = useState('');
   const [filterYear, setFilterYear] = useState('');
 
+  // State for pagination
+  const [pagination, setPagination] = useState({
+    limit: 10,
+    offset: 0,
+    total: 0,
+    currentPage: 1,
+    totalPages: 1
+  });
+
   const quarters = [
     'Q1 (Apr-Jun)',
     'Q2 (Jul-Sep)',
@@ -66,33 +76,67 @@ const TDSQuarterlyReturns = () => {
     'Q4 (Jan-Mar)'
   ];
 
-  // Fetch all entries
+  // Generate years for filter (from current year going back 10 years)
+  const generateYears = () => {
+    const currentYear = new Date().getFullYear();
+    const years = [];
+    for (let i = currentYear; i >= currentYear - 10; i--) {
+      years.push(i);
+    }
+    return years;
+  };
+
+  const availableYears = generateYears();
+
+  // Fetch all entries with query parameters
   const fetchEntries = async () => {
     setLoading(true);
     try {
-      const response = await axios.get(API_URL);
+      // Build query parameters
+      const params = new URLSearchParams();
       
-      console.log('API Response:', response.data); // Debug log
+      // Always include company_id if available
+      if (company_id) {
+        params.append('company_id', company_id);
+      }
+      
+      // Add filters
+      if (filterYear) {
+        params.append('year', filterYear);
+      }
+      
+      if (filterQuarter) {
+        params.append('quarter', filterQuarter);
+      }
+      
+      // Add pagination
+      params.append('limit', pagination.limit);
+      params.append('offset', pagination.offset);
+      
+      const url = `${API_URL}?${params.toString()}`;
+      console.log('Fetching URL:', url);
+      
+      const response = await axios.get(url);
+      
+      console.log('API Response:', response.data);
       
       // Get data from response
       const entriesData = response.data?.data || [];
+      const paginationData = response.data?.pagination || {};
       
-      console.log('Entries Data:', entriesData); // Debug log
+      console.log('Entries Data:', entriesData);
+      console.log('Pagination:', paginationData);
       
-      // Filter entries by company_id if user has one AND if the entry has company_id field
-      let filteredData = entriesData;
+      setEntries(entriesData || []);
       
-      // Check if the first entry has company_id field
-      if (entriesData.length > 0 && entriesData[0].company_id !== undefined) {
-        // Filter by company_id
-        filteredData = company_id 
-          ? entriesData.filter(entry => entry.company_id === parseInt(company_id))
-          : entriesData;
-      }
+      // Update pagination state
+      setPagination(prev => ({
+        ...prev,
+        total: paginationData.total || 0,
+        totalPages: paginationData.totalPages || 1,
+        currentPage: paginationData.currentPage || 1
+      }));
       
-      console.log('Filtered Data:', filteredData); // Debug log
-      
-      setEntries(filteredData || []);
       setError('');
     } catch (err) {
       console.error('API Error:', err);
@@ -103,9 +147,12 @@ const TDSQuarterlyReturns = () => {
     }
   };
 
+  // Fetch entries when dependencies change
   useEffect(() => {
-    fetchEntries();
-  }, [company_id]);
+    if (company_id) {
+      fetchEntries();
+    }
+  }, [company_id, filterQuarter, filterYear, pagination.offset, pagination.limit]);
 
   // Handle form input changes
   const handleInputChange = (e) => {
@@ -119,6 +166,7 @@ const TDSQuarterlyReturns = () => {
   // Reset form
   const resetForm = () => {
     setFormData({
+      year: '',
       quarter: '',
       form24q_due_date: '',
       form24q_filed_date: '',
@@ -143,28 +191,31 @@ const TDSQuarterlyReturns = () => {
     try {
       const submitData = {
         ...formData,
-        company_id: company_id || null
+        company_id: company_id
       };
 
       if (isEditing && selectedEntry) {
-        // Update
-        const response = await axios.put(`${API_URL}/${selectedEntry.tds_return_id}`, submitData);
+        // Update - don't allow company_id change during edit
+        const updateData = { ...submitData };
+        delete updateData.company_id; // Remove company_id from update
+        const response = await axios.put(`${API_URL}/${selectedEntry.tds_return_id}`, updateData);
         setSuccess('TDS quarterly return updated successfully!');
-        setEntries(entries.map(entry => 
-          entry.tds_return_id === selectedEntry.tds_return_id ? response.data.data : entry
-        ));
+        // Reset to first page to see updated entry
+        setPagination(prev => ({ ...prev, offset: 0, currentPage: 1 }));
+        await fetchEntries();
       } else {
         // Create
         const response = await axios.post(API_URL, submitData);
         setSuccess('TDS quarterly return created successfully!');
-        setEntries([response.data.data, ...entries]);
+        // Reset to first page to see new entry
+        setPagination(prev => ({ ...prev, offset: 0, currentPage: 1 }));
+        await fetchEntries();
       }
 
       setTimeout(() => {
         setShowForm(false);
         resetForm();
         setSuccess('');
-        fetchEntries(); // Refresh to update data
       }, 1500);
     } catch (err) {
       setError(err.response?.data?.message || 'Operation failed');
@@ -177,6 +228,7 @@ const TDSQuarterlyReturns = () => {
   const handleEdit = (entry) => {
     setSelectedEntry(entry);
     setFormData({
+      year: entry.year || '',
       quarter: entry.quarter || '',
       form24q_due_date: entry.form24q_due_date ? entry.form24q_due_date.split('T')[0] : '',
       form24q_filed_date: entry.form24q_filed_date ? entry.form24q_filed_date.split('T')[0] : '',
@@ -197,25 +249,25 @@ const TDSQuarterlyReturns = () => {
     setShowForm(false);
   };
 
-  // Filter entries
-  const filteredEntries = entries.filter(entry => {
-    const matchesSearch = 
-      entry.quarter?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      entry.form24q_tds_amount?.toString().includes(searchTerm) ||
-      entry.form26q_tds_amount?.toString().includes(searchTerm);
-    const matchesQuarter = filterQuarter ? entry.quarter === filterQuarter : true;
-    const matchesYear = filterYear ? 
-      (entry.form24q_due_date && new Date(entry.form24q_due_date).getFullYear() === parseInt(filterYear)) ||
-      (entry.form26q_due_date && new Date(entry.form26q_due_date).getFullYear() === parseInt(filterYear)) : true;
-    return matchesSearch && matchesQuarter && matchesYear;
-  });
+  // Handle page change
+  const handlePageChange = (newPage) => {
+    const newOffset = (newPage - 1) * pagination.limit;
+    setPagination(prev => ({
+      ...prev,
+      offset: newOffset,
+      currentPage: newPage
+    }));
+  };
 
-  // Get unique years for filter
-  const uniqueYears = [...new Set(entries.map(e => {
-    const year1 = e.form24q_due_date ? new Date(e.form24q_due_date).getFullYear() : null;
-    const year2 = e.form26q_due_date ? new Date(e.form26q_due_date).getFullYear() : null;
-    return year1 || year2;
-  }))].filter(Boolean).sort().reverse();
+  // Handle limit change
+  const handleLimitChange = (newLimit) => {
+    setPagination(prev => ({
+      ...prev,
+      limit: newLimit,
+      offset: 0,
+      currentPage: 1
+    }));
+  };
 
   // Format currency
   const formatCurrency = (amount) => {
@@ -250,6 +302,18 @@ const TDSQuarterlyReturns = () => {
   const totalForm24Q = entries.reduce((sum, entry) => sum + (Number(entry.form24q_tds_amount) || 0), 0);
   const totalForm26Q = entries.reduce((sum, entry) => sum + (Number(entry.form26q_tds_amount) || 0), 0);
   const totalTDS = totalForm24Q + totalForm26Q;
+
+  if (!company_id) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-50 to-gray-100">
+        <div className="bg-white rounded-2xl shadow-lg p-8 text-center max-w-md">
+          <AlertCircle className="w-16 h-16 text-red-500 mx-auto mb-4" />
+          <h2 className="text-xl font-bold text-gray-900 mb-2">No Company Assigned</h2>
+          <p className="text-gray-500">Please contact your administrator to assign a company to your account.</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
@@ -368,6 +432,25 @@ const TDSQuarterlyReturns = () => {
 
             <form onSubmit={handleSubmit} className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {/* Year */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Year <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    name="year"
+                    value={formData.year}
+                    onChange={handleInputChange}
+                    required
+                    className="w-full px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all"
+                  >
+                    <option value="">Select year</option>
+                    {availableYears.map(year => (
+                      <option key={year} value={year}>{year}</option>
+                    ))}
+                  </select>
+                </div>
+
                 {/* Quarter */}
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -528,6 +611,10 @@ const TDSQuarterlyReturns = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               <div className="bg-gray-50 rounded-xl p-4">
+                <label className="text-xs font-medium text-gray-500 uppercase">Year</label>
+                <p className="text-lg font-semibold text-gray-900 mt-1">{viewingEntry.year}</p>
+              </div>
+              <div className="bg-gray-50 rounded-xl p-4">
                 <label className="text-xs font-medium text-gray-500 uppercase">Quarter</label>
                 <p className="text-lg font-semibold text-gray-900 mt-1">{viewingEntry.quarter}</p>
               </div>
@@ -647,7 +734,7 @@ const TDSQuarterlyReturns = () => {
                     className="px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all"
                   >
                     <option value="">All Years</option>
-                    {uniqueYears.map(year => (
+                    {availableYears.map(year => (
                       <option key={year} value={year}>{year}</option>
                     ))}
                   </select>
@@ -656,6 +743,7 @@ const TDSQuarterlyReturns = () => {
                       setSearchTerm('');
                       setFilterQuarter('');
                       setFilterYear('');
+                      setPagination(prev => ({ ...prev, offset: 0, currentPage: 1 }));
                     }}
                     className="px-4 py-2.5 text-gray-600 hover:bg-gray-200 rounded-xl transition-all"
                   >
@@ -673,10 +761,10 @@ const TDSQuarterlyReturns = () => {
                   <span className="text-gray-500">Loading TDS quarterly returns...</span>
                 </div>
               </div>
-            ) : filteredEntries.length === 0 ? (
+            ) : entries.length === 0 ? (
               <div className="text-center py-20">
                 <Layers className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-                <h3 className="text-lg font-medium text-gray-900">No TDS quarterly returns found</h3>
+                <h3 className="text-lg font-medium text-gray-900">No TDS quarterly returns found for your company</h3>
                 <p className="text-gray-500 mt-1">Start by creating a new TDS quarterly return</p>
               </div>
             ) : (
@@ -685,6 +773,7 @@ const TDSQuarterlyReturns = () => {
                   <thead className="bg-gray-50">
                     <tr>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ID</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Year</th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Quarter</th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Form 24Q</th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Form 26Q</th>
@@ -693,7 +782,7 @@ const TDSQuarterlyReturns = () => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-200">
-                    {filteredEntries.map((entry) => {
+                    {entries.map((entry) => {
                       const form24QStatus = getForm24QStatus(entry);
                       const form26QStatus = getForm26QStatus(entry);
                       const totalAmount = (Number(entry.form24q_tds_amount) || 0) + (Number(entry.form26q_tds_amount) || 0);
@@ -701,6 +790,7 @@ const TDSQuarterlyReturns = () => {
                       return (
                         <tr key={entry.tds_return_id} className="hover:bg-gray-50 transition-colors">
                           <td className="px-6 py-4 text-sm text-gray-500">#{entry.tds_return_id}</td>
+                          <td className="px-6 py-4 text-sm font-medium text-gray-900">{entry.year}</td>
                           <td className="px-6 py-4 text-sm font-medium text-gray-900">{entry.quarter}</td>
                           <td className="px-6 py-4">
                             <span className={`px-3 py-1 inline-flex text-xs leading-5 font-semibold rounded-full ${form24QStatus.color}`}>
@@ -747,26 +837,50 @@ const TDSQuarterlyReturns = () => {
               </div>
             )}
 
-            {/* Footer Stats */}
+            {/* Footer Stats with Pagination */}
             <div className="px-6 py-4 bg-gray-50 border-t border-gray-200">
-              <div className="flex flex-wrap items-center justify-between text-sm text-gray-500 gap-2">
-                <span>Showing {filteredEntries.length} of {entries.length} quarterly returns</span>
-                <div className="flex items-center space-x-4">
-                  <span className="flex items-center space-x-1">
-                    <div className="w-3 h-3 rounded-full bg-green-500"></div>
-                    <span>Filed</span>
-                  </span>
-                  <span className="flex items-center space-x-1">
-                    <div className="w-3 h-3 rounded-full bg-yellow-500"></div>
-                    <span>Delayed</span>
-                  </span>
-                  <span className="flex items-center space-x-1">
-                    <div className="w-3 h-3 rounded-full bg-red-500"></div>
-                    <span>Not Filed</span>
-                  </span>
-                  <span className="font-medium text-gray-700">
-                    Total TDS: {formatCurrency(totalTDS)}
-                  </span>
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div className="text-sm text-gray-500">
+                  Showing {entries.length} of {pagination.total} quarterly returns for your company
+                </div>
+                
+                {/* Pagination Controls */}
+                {pagination.totalPages > 1 && (
+                  <div className="flex items-center space-x-2">
+                    <button
+                      onClick={() => handlePageChange(pagination.currentPage - 1)}
+                      disabled={pagination.currentPage === 1}
+                      className="px-3 py-1 border border-gray-300 rounded-lg hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                    >
+                      Previous
+                    </button>
+                    <span className="text-sm text-gray-600">
+                      Page {pagination.currentPage} of {pagination.totalPages}
+                    </span>
+                    <button
+                      onClick={() => handlePageChange(pagination.currentPage + 1)}
+                      disabled={pagination.currentPage === pagination.totalPages}
+                      className="px-3 py-1 border border-gray-300 rounded-lg hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                    >
+                      Next
+                    </button>
+                  </div>
+                )}
+                
+                {/* Limit selector */}
+                <div className="flex items-center space-x-2">
+                  <span className="text-sm text-gray-500">Show:</span>
+                  <select
+                    value={pagination.limit}
+                    onChange={(e) => handleLimitChange(Number(e.target.value))}
+                    className="px-2 py-1 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-green-500"
+                  >
+                    <option value={5}>5</option>
+                    <option value={10}>10</option>
+                    <option value={25}>25</option>
+                    <option value={50}>50</option>
+                    <option value={100}>100</option>
+                  </select>
                 </div>
               </div>
             </div>
