@@ -4,28 +4,31 @@ import pool from '../../config/database.js';
 export const createComplianceLicense = async (req, res) => {
     try {
         const {
+            company_id,
             license_name,
             expiry_date
         } = req.body;
 
         // Validate required fields
-        if (!license_name) {
+        if (!company_id || !license_name) {
             return res.status(400).json({
                 success: false,
-                message: 'license_name is required'
+                message: 'company_id and license_name are required'
             });
         }
 
         const query = `
             INSERT INTO compliance_licenses (
+                company_id,
                 license_name,
                 expiry_date,
                 created_at
-            ) VALUES ($1, $2, CURRENT_TIMESTAMP)
+            ) VALUES ($1, $2, $3, CURRENT_TIMESTAMP)
             RETURNING *;
         `;
 
         const values = [
+            company_id,
             license_name,
             expiry_date || null
         ];
@@ -52,6 +55,7 @@ export const updateComplianceLicense = async (req, res) => {
     try {
         const { id } = req.params;
         const {
+            company_id,
             license_name,
             expiry_date
         } = req.body;
@@ -69,13 +73,15 @@ export const updateComplianceLicense = async (req, res) => {
 
         const query = `
             UPDATE compliance_licenses SET
-                license_name = COALESCE($1, license_name),
-                expiry_date = COALESCE($2, expiry_date)
-            WHERE license_id = $3
+                company_id = COALESCE($1, company_id),
+                license_name = COALESCE($2, license_name),
+                expiry_date = COALESCE($3, expiry_date)
+            WHERE license_id = $4
             RETURNING *;
         `;
 
         const values = [
+            company_id,
             license_name,
             expiry_date,
             id
@@ -135,6 +141,7 @@ export const getComplianceLicenseById = async (req, res) => {
 export const getAllComplianceLicenses = async (req, res) => {
     try {
         const { 
+            company_id,
             search,
             status,
             limit = 100,
@@ -148,6 +155,13 @@ export const getAllComplianceLicenses = async (req, res) => {
 
         const values = [];
         let paramCount = 1;
+
+        // Add company filter
+        if (company_id) {
+            query += ` AND company_id = $${paramCount}`;
+            values.push(company_id);
+            paramCount++;
+        }
 
         // Add search filter
         if (search) {
@@ -194,6 +208,9 @@ export const getAllComplianceLicenses = async (req, res) => {
             WHERE 1=1
         `;
         
+        if (company_id) {
+            countQuery += ` AND company_id = ${company_id}`;
+        }
         if (search) {
             countQuery += ` AND license_name ILIKE '%${search}%'`;
         }
@@ -217,19 +234,25 @@ export const getAllComplianceLicenses = async (req, res) => {
         const countResult = await pool.query(countQuery);
         const total = parseInt(countResult.rows[0].total);
 
-        // Get status counts for dashboard
+        // Get status counts for dashboard (filtered by company)
         const currentDate = new Date().toISOString().split('T')[0];
         const futureDate = new Date();
         futureDate.setDate(futureDate.getDate() + 30);
         const futureDateStr = futureDate.toISOString().split('T')[0];
 
-        const statusCountQuery = `
+        let statusCountQuery = `
             SELECT 
                 COUNT(CASE WHEN expiry_date < '${currentDate}' THEN 1 END) as expired,
                 COUNT(CASE WHEN expiry_date >= '${currentDate}' AND expiry_date <= '${futureDateStr}' THEN 1 END) as expiring_soon,
                 COUNT(CASE WHEN expiry_date > '${futureDateStr}' THEN 1 END) as valid
             FROM compliance_licenses
+            WHERE 1=1
         `;
+        
+        if (company_id) {
+            statusCountQuery += ` AND company_id = ${company_id}`;
+        }
+
         const statusCountResult = await pool.query(statusCountQuery);
 
         res.status(200).json({
