@@ -7,8 +7,8 @@ import GSTFormsStep from './GSTFormsStep';
 import ReviewStep from './ReviewStep';
 import { AuthContext } from '../../context/AuthContext';
 
-const apiUrl = 'http://localhost:5000/api/financials';
-const customersApiUrl = 'http://localhost:5000/api/customers';
+const apiUrl = `${import.meta.env.VITE_API_URL}/financials`;
+const customersApiUrl = `${import.meta.env.VITE_API_URL}/customers`;
 
 // Initial state strictly matching DB columns
 const initialState = {

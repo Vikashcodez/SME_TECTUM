@@ -31,7 +31,7 @@ const ComplianceManagement = () => {
   const { user } = useContext(AuthContext);
   const company_id = user?.company_id || '';
 
-  const API_URL = 'http://localhost:5000/api/compliance-monthly';  
+  const API_URL = `${import.meta.env.VITE_API_URL}/compliance-monthly`;  
   
   // State for form
   const [showForm, setShowForm] = useState(false);

@@ -57,8 +57,8 @@ const Sidebar = ({ isOpen, onClose }) => {
       icon: <FiLayers />,
       submenu: [
         { name: 'Raw Materials Master', icon: <FiDatabase />, path: '/raw-material-master' },
-        { name: 'Raw Material Inventory', icon: <FiBox />, path: '/raw-material-inventory' },
-        { name: 'Product Master', icon: <FiGrid />, path: '/product-master' }
+        // { name: 'Raw Material Inventory', icon: <FiBox />, path: '/raw-material-inventory' },
+        // { name: 'Product Master', icon: <FiGrid />, path: '/product-master' }
       ]
     },
     {

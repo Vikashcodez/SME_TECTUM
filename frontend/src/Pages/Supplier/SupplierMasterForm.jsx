@@ -4,7 +4,7 @@ import axios from "axios";
 import Layout from '../../components/layout/Layout';
 import { useAuth } from '../../context/AuthContext';
 
-const BaseUrl = 'http://localhost:5000/api';
+const BaseUrl = import.meta.env.VITE_API_URL;
 
 // --- Professional SVG Icons ---
 const IconArrowLeft = () => (

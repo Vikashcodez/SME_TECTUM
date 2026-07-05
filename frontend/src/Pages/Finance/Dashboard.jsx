@@ -39,7 +39,7 @@ const Dashboard = ({ onAddClick }) => {
         ...(companyId && { company_id: String(companyId) }),
         ...(selectedFiscalYear && { fiscal_year: selectedFiscalYear })
       });
-      const response = await axios.get(`http://localhost:5000/api/financials?${queryParams.toString()}`);
+      const response = await axios.get(`${import.meta.env.VITE_API_URL}/financials?${queryParams.toString()}`);
       const rows = response?.data?.data || [];
       setEntries(Array.isArray(rows) ? rows : []);
     } catch (fetchError) {

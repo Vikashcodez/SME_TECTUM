@@ -26,7 +26,7 @@ import {
 
 import { AuthContext } from '../../context/AuthContext';
 
-const API_URL = 'http://localhost:5000/api/compliance-certifications';
+const API_URL = `${import.meta.env.VITE_API_URL}/compliance-certifications`;
 
 const ComplianceLicenses = () => {
   // State for entries list

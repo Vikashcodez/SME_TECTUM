@@ -44,7 +44,7 @@ ChartJS.register(
   Filler
 );
 
-const BaseUrl = 'http://localhost:5000/api';
+const BaseUrl = import.meta.env.VITE_API_URL;
 
 const hasAlternateSupplier = (supplier) =>
   supplier?.alternate_available ?? supplier?.alternate_suppliers_available ?? false;

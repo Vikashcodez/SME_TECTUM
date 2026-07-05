@@ -24,7 +24,7 @@ import {
 
 import { AuthContext } from '../../context/AuthContext';
 
-const API_URL = 'http://localhost:5000/api/tds-payment';
+const API_URL = `${import.meta.env.VITE_API_URL}/tds-payment`;
 
 const TDSMonthlyPayments = () => {
   // State for entries list

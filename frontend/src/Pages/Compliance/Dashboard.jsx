@@ -51,7 +51,7 @@ const ComplianceDashboard = () => {
         params.append('company_id', company_id);
       }
       const queryString = params.toString();
-      const baseUrl = 'http://localhost:5000/api';
+      const baseUrl = import.meta.env.VITE_API_URL;
 
       // Fetch all data in parallel with company_id filter
       const [

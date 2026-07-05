@@ -22,7 +22,8 @@ import {
 import Layout from '../components/layout/Layout';
 import { useAuth } from '../context/AuthContext';
 
-const API_BASE = 'http://localhost:5000/api/companies';
+// Keep your original API_BASE
+const API_BASE = `${import.meta.env.VITE_API_URL}/companies`;
 
 const initialForm = {
     company_name: '',
@@ -103,9 +104,32 @@ const BusinessProfile = () => {
                 setError('');
                 setSuccess('');
 
-                const response = await fetch(`${API_BASE}/${companyId}`, {
+                const url = `${API_BASE}/${companyId}`;
+                console.log('Fetching company data from:', url);
+
+                const response = await fetch(url, {
                     signal: controller.signal,
+                    headers: {
+                        'Accept': 'application/json',
+                    },
                 });
+
+                // Check if response is JSON
+                const contentType = response.headers.get('content-type');
+                if (!contentType || !contentType.includes('application/json')) {
+                    const text = await response.text();
+                    console.error('Server returned HTML instead of JSON. Status:', response.status);
+                    console.error('Response preview:', text.substring(0, 300));
+                    
+                    if (response.status === 404) {
+                        throw new Error('API endpoint not found. Please check if the server is running and the URL is correct.');
+                    } else if (response.status === 500) {
+                        throw new Error('Server error. Please check the server logs.');
+                    } else {
+                        throw new Error(`Server returned ${response.status}. Please check your API configuration.`);
+                    }
+                }
+
                 const data = await response.json();
 
                 if (!response.ok) {
@@ -118,7 +142,8 @@ const BusinessProfile = () => {
                 setLastSynced(data.data.updated_at || data.data.created_at || new Date().toISOString());
             } catch (err) {
                 if (err.name !== 'AbortError') {
-                    setError(err.message);
+                    console.error('Error loading company:', err);
+                    setError(err.message || 'Failed to load company profile. Please try again.');
                 }
             } finally {
                 setLoading(false);
@@ -200,13 +225,25 @@ const BusinessProfile = () => {
                 updated_by: user?.id ?? user?.user_id,
             };
 
-            const response = await fetch(`${API_BASE}/${companyId}`, {
+            const url = `${API_BASE}/${companyId}`;
+            console.log('Updating company data at:', url);
+
+            const response = await fetch(url, {
                 method: 'PATCH',
                 headers: {
                     'Content-Type': 'application/json',
+                    'Accept': 'application/json',
                 },
                 body: JSON.stringify(payload),
             });
+
+            // Check if response is JSON
+            const contentType = response.headers.get('content-type');
+            if (!contentType || !contentType.includes('application/json')) {
+                const text = await response.text();
+                console.error('Server returned HTML instead of JSON. Status:', response.status);
+                throw new Error('Server returned an invalid response. Please check your API configuration.');
+            }
 
             const data = await response.json();
 
@@ -221,7 +258,8 @@ const BusinessProfile = () => {
             setSuccess('Company profile updated successfully.');
             persistLocalUser(data.data);
         } catch (err) {
-            setError(err.message);
+            console.error('Error saving company:', err);
+            setError(err.message || 'Failed to save company profile. Please try again.');
         } finally {
             setSaving(false);
         }
@@ -264,7 +302,7 @@ const BusinessProfile = () => {
                                     Cancel
                                 </button>
                                 <button
-                                    form="profile-form" // Links to form outside for sticky bar
+                                    form="profile-form"
                                     type="submit"
                                     disabled={saving || loading || !companyId}
                                     className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm transition-colors"

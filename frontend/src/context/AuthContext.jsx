@@ -1,5 +1,7 @@
 import React, { useContext, createContext, useState, useEffect } from 'react';
 
+const BaseUrl = import.meta.env.VITE_API_URL;
+
 export const AuthContext = createContext();
 
 const normalizeUserData = (userData) => {
@@ -41,7 +43,7 @@ export const AuthProvider = ({ children }) => {
       setLoading(true);
       setError(null);
 
-      const response = await fetch('http://localhost:5000/api/auth/login', {
+      const response = await fetch(`${BaseUrl}/auth/login`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -83,7 +85,7 @@ export const AuthProvider = ({ children }) => {
       setLoading(true);
       setError(null);
 
-      const response = await fetch('http://localhost:5000/api/auth/register', {
+      const response = await fetch(`${BaseUrl}/auth/register`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
